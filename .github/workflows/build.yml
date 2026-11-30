@@ -1,0 +1,42 @@
+name: Fabriquer l'APK Go Moto
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extraire le code de Go Moto
+        run: tar xzf gomoto-src.tgz
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Compiler l'APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Renommer
+        run: cp app/build/outputs/apk/debug/app-debug.apk GoMoto.apk
+
+      - name: Publier en telechargement
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Go Moto (version ${{ github.run_number }})
+          body: Ouvre cette page sur ton telephone et touche GoMoto.apk pour l'installer.
+          files: GoMoto.apk
+          make_latest: true
