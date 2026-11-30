@@ -26,7 +26,16 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Clé de signature (secret)
+        env:
+          KS: ${{ secrets.GOMOTO_KEYSTORE }}
+        run: |
+          if [ -z "$KS" ]; then echo "Secret GOMOTO_KEYSTORE manquant"; exit 1; fi
+          echo "$KS" | base64 -d > app/gomoto.keystore
+
       - name: Compiler l'APK
+        env:
+          GOMOTO_KS_PASS: ${{ secrets.GOMOTO_KS_PASS }}
         run: gradle assembleDebug --no-daemon
 
       - name: Renommer
