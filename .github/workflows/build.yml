@@ -30,13 +30,13 @@ jobs:
         run: gradle assembleDebug --no-daemon
 
       - name: Renommer
-        run: cp app/build/outputs/apk/debug/app-debug.apk GoMoto.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk GITHUB-GoMoto.apk
 
       - name: Publier en telechargement
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: Go Moto (version ${{ github.run_number }})
-          body: Ouvre cette page sur ton telephone et touche GoMoto.apk pour l'installer.
-          files: GoMoto.apk
+          body: Ouvre cette page sur ton telephone et touche GITHUB-GoMoto.apk pour l'installer.
+          files: GITHUB-GoMoto.apk
           make_latest: true
