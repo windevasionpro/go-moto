@@ -37,7 +37,7 @@ function show(d) {
   }
   var ago = d.t ? Math.round((Date.now() - d.t) / 60000) : null;
   p.innerHTML = d.active === false
-    ? '<b class="ok">' + name + ' est bien arrivé(e)</b><span class="muted">Arrivée à ' + (d.t ? hm(d.t) : '—') + '</span>'
+    ? '<b class="ok">' + name + ' est bien arrivé</b><span class="muted">Arrivée à ' + (d.t ? hm(d.t) : '—') + '</span>'
     : '<b>' + name + ' roule</b><span class="muted">' + (d.eta ? 'Arrivée prévue vers ' + hm(d.eta) + ' · ' : '') + (ago == null ? '' : ago < 1 ? 'mis à jour à l’instant' : 'mis à jour il y a ' + ago + ' min') + '</span>' + (ago != null && ago > 10 ? '<span class="warn">Pas de nouvelle position depuis un moment (zone sans réseau ?)</span>' : '');
 }
 function poll() {
