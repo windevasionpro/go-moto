@@ -87,8 +87,8 @@ function show(d) {
         fetch('https://router.project-osrm.org/route/v1/driving/' + ll[1] + ',' + ll[0] + ';' + d.tlon + ',' + d.tlat + '?overview=full&geometries=geojson').then(function (r) { return r.json(); }).then(function (j) {
           var rt = j.routes && j.routes[0]; if (!rt) return;
           var g = rt.geometry.coordinates.map(function (c) { return [c[1], c[0]]; });
-          remainKm = rt.distance / 1000; liveEta = Date.now() + rt.duration * 1000;
-          var ee = document.getElementById('etat'); if (ee) ee.textContent = 'Arrivée estimée vers ' + hm(liveEta);
+          remainKm = rt.distance / 1000; if (rt.duration) liveEta = Date.now() + rt.duration * 1000;
+          var ee = document.getElementById('etat'); if (ee && liveEta) ee.textContent = 'Arrivée estimée vers ' + hm(liveEta);
           if (line) line.setLatLngs(g); else line = L.polyline(g, { color: '#FF7A1A', weight: 6, opacity: .95, dashArray: '1 10', lineCap: 'round' }).addTo(map);
           var el = document.getElementById('kmleft'); if (el) el.textContent = remainKm < 10 ? remainKm.toFixed(1).replace('.', ',') : Math.round(remainKm);
         }).catch(function () {
