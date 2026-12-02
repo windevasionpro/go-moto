@@ -64,7 +64,18 @@ function show(d) {
     var ic = L.divIcon({ className: '', html: '<div class="me" style="background:radial-gradient(circle,' + ac + '55 0 55%,transparent 56%)">' + arrow(ac, head) + '</div>', iconSize: [56, 56], iconAnchor: [28, 28] });
     if (!marker) marker = L.marker(ll, { zIndexOffset: 1000, icon: ic }).addTo(map); else { marker.setLatLng(ll); marker.setIcon(ic); }
     var done2 = [];
-    if (d.p) Object.keys(d.p).sort().forEach(function (k) { var q = String(d.p[k]).split(','); if (q.length === 2) done2.push([+q[0], +q[1]]); });
+    if (d.p) {
+      var lastK = null;
+      Object.keys(d.p).sort(function (a, b) { return +a - +b; }).forEach(function (k) {
+        var q = String(d.p[k]).split(','); if (q.length !== 2) return;
+        var pt = [+q[0], +q[1]];
+        if (done2.length && lastK != null) {
+          var prev = done2[done2.length - 1], dist = hav(prev[0], prev[1], pt[0], pt[1]) * 1000, dt = Math.max(1, (+k - lastK) / 1000);
+          if (dist / dt > 55 && dist > 150) return; // saut GPS (position réseau imprécise) : ignoré
+        }
+        done2.push(pt); lastK = +k;
+      });
+    }
     if (!done2.length) done2 = pts.slice(); else if (done2[done2.length - 1][0] !== ll[0]) done2.push(ll);
     if (trail) trail.setLatLngs(done2); else { trailBg = L.polyline(done2, { color: '#0d2a1b', weight: 9, opacity: .35 }).addTo(map); trail = L.polyline(done2, { color: '#2BD47D', weight: 6, opacity: 1 }).addTo(map); }
     if (trailBg) trailBg.setLatLngs(done2);
