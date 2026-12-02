@@ -28,6 +28,7 @@ html,body{margin:0;height:100%;background:#111214;color:#F2F2F0;font-family:syst
 .me{width:56px;height:56px;border-radius:99px;display:grid;place-items:center}.me svg{filter:drop-shadow(0 2px 4px rgba(0,0,0,.5));transition:transform .4s}
 .flag{width:40px;height:40px;border-radius:99px;display:grid;place-items:center;background:#FF4D4D;border:3px solid #fff;font-size:19px;box-shadow:0 4px 12px rgba(0,0,0,.4)}
 .leaflet-control-attribution{font-size:9px!important;opacity:.6}
+.legend{display:flex;gap:14px;margin-top:10px;font-size:12px;color:#A3A3A0}.legend i{display:inline-block;width:18px;height:5px;border-radius:9px;margin-right:6px;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -40,7 +41,7 @@ var DB = 'https://go-moto-f7455-default-rtdb.europe-west1.firebasedatabase.app';
 var token = new URLSearchParams(location.search).get('t') || '';
 var map = window.L ? L.map('map', { zoomControl: false }).setView([43.3, 5.4], 10) : null;
 if (map) { map.attributionControl.setPrefix(false); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OSM' }).addTo(map); }
-var marker = null, flag = null, line = null, trail = null, pts = [], first = true, touched = false;
+var marker = null, flag = null, line = null, trail = null, trailBg = null, pts = [], first = true, touched = false, lastRt = null, lastRtAt = 0, remainKm = null;
 if (map) map.on('dragstart', function () { touched = true; });
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function hm(t) { return new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
@@ -62,22 +63,39 @@ function show(d) {
     if (pts.length > 1) head = bearing(pts[pts.length - 2], pts[pts.length - 1]);
     var ic = L.divIcon({ className: '', html: '<div class="me" style="background:radial-gradient(circle,' + ac + '55 0 55%,transparent 56%)">' + arrow(ac, head) + '</div>', iconSize: [56, 56], iconAnchor: [28, 28] });
     if (!marker) marker = L.marker(ll, { zIndexOffset: 1000, icon: ic }).addTo(map); else { marker.setLatLng(ll); marker.setIcon(ic); }
-    if (trail) trail.setLatLngs(pts); else trail = L.polyline(pts, { color: col === '#1c1c1d' || col === '#151515' ? '#FF7A1A' : col, weight: 5, opacity: .85 }).addTo(map);
+    var done2 = [];
+    if (d.p) Object.keys(d.p).sort().forEach(function (k) { var q = String(d.p[k]).split(','); if (q.length === 2) done2.push([+q[0], +q[1]]); });
+    if (!done2.length) done2 = pts.slice(); else if (done2[done2.length - 1][0] !== ll[0]) done2.push(ll);
+    if (trail) trail.setLatLngs(done2); else { trailBg = L.polyline(done2, { color: '#0d2a1b', weight: 9, opacity: .35 }).addTo(map); trail = L.polyline(done2, { color: '#2BD47D', weight: 6, opacity: 1 }).addTo(map); }
+    if (trailBg) trailBg.setLatLngs(done2);
     if (d.tlat != null && !done) {
       if (!flag) flag = L.marker([d.tlat, d.tlon], { icon: L.divIcon({ className: '', html: '<div class="flag">🏁</div>', iconSize: [40, 40], iconAnchor: [20, 20] }) }).addTo(map);
-      if (line) line.setLatLngs([ll, [d.tlat, d.tlon]]); else line = L.polyline([ll, [d.tlat, d.tlon]], { color: '#fff', weight: 3, dashArray: '2 9', opacity: .8 }).addTo(map);
-    }
+      var moved = !lastRt || hav(lastRt[0], lastRt[1], ll[0], ll[1]) > 0.3 || Date.now() - lastRtAt > 90000;
+      if (moved) {
+        lastRt = ll; lastRtAt = Date.now();
+        fetch('https://router.project-osrm.org/route/v1/driving/' + ll[1] + ',' + ll[0] + ';' + d.tlon + ',' + d.tlat + '?overview=full&geometries=geojson').then(function (r) { return r.json(); }).then(function (j) {
+          var rt = j.routes && j.routes[0]; if (!rt) return;
+          var g = rt.geometry.coordinates.map(function (c) { return [c[1], c[0]]; });
+          remainKm = rt.distance / 1000;
+          if (line) line.setLatLngs(g); else line = L.polyline(g, { color: '#FF7A1A', weight: 6, opacity: .95, dashArray: '1 10', lineCap: 'round' }).addTo(map);
+          var el = document.getElementById('kmleft'); if (el) el.textContent = remainKm < 10 ? remainKm.toFixed(1).replace('.', ',') : Math.round(remainKm);
+        }).catch(function () {
+          if (line) line.setLatLngs([ll, [d.tlat, d.tlon]]); else line = L.polyline([ll, [d.tlat, d.tlon]], { color: '#FF7A1A', weight: 5, dashArray: '1 10', lineCap: 'round' }).addTo(map);
+        });
+      }
+    } else if (line) { map.removeLayer(line); line = null; }
     if (first) { if (d.tlat != null && !done) map.fitBounds([ll, [d.tlat, d.tlon]], { paddingTopLeft: [30, 70], paddingBottomRight: [30, 300], maxZoom: 15 }); else map.setView(ll, 14); first = false; }
     else if (!touched) map.panTo(ll);
   }
-  var left = d.tlat != null && d.lat != null ? hav(d.lat, d.lon, d.tlat, d.tlon) * 1.25 : null;
+  var left = remainKm != null ? remainKm : d.tlat != null && d.lat != null ? hav(d.lat, d.lon, d.tlat, d.tlon) * 1.25 : null;
   var ini = (d.name || '?').slice(0, 2).toUpperCase();
   var stale = !done && ago != null && ago > 10;
   p.innerHTML = '<div class="row"><div class="who"><div class="av" style="background:' + (col === '#1c1c1d' || col === '#151515' ? '#FF7A1A' : col) + '">' + esc(ini) + '</div><div><div class="name">' + name + '</div><div class="sub">' +
     (done ? (fem ? 'Bien arrivée' : 'Bien arrivé') + ' à ' + (d.t ? hm(d.t) : '—') : (ago == null ? '' : ago < 1 ? 'Position à l’instant' : 'Position il y a ' + ago + ' min')) + '</div></div></div>' +
     (done ? '<span class="pill done">✓ ' + (fem ? 'ARRIVÉE' : 'ARRIVÉ') + '</span>' : stale ? '<span class="pill wait">⏳ EN ATTENTE</span>' : '<span class="pill on"><i></i>EN ROUTE</span>') + '</div>' +
     (d.to ? '<div class="dest"><span style="font-size:22px">🏁</span><div><b>' + esc(d.to) + '</b><span>' + (done ? 'Destination atteinte' : d.eta ? 'Arrivée prévue vers ' + hm(d.eta) : 'Destination') + '</span></div></div>' : '') +
-    (done ? '' : '<div class="stats"><div><b>' + (d.speed != null ? d.speed : '–') + '</b><span>km/h</span></div><div><b>' + (left != null ? (left < 10 ? left.toFixed(1) : Math.round(left)) : '–') + '</b><span>km restants</span></div><div><b>' + (mins != null ? (mins < 60 ? mins + "'" : Math.floor(mins / 60) + 'h' + ('0' + mins % 60).slice(-2)) : '–') + '</b><span>en route</span></div></div>') +
+    (done ? '' : '<div class="stats"><div><b>' + (d.speed != null ? d.speed : '–') + '</b><span>km/h</span></div><div><b id="kmleft">' + (left != null ? (left < 10 ? left.toFixed(1).replace('.', ',') : Math.round(left)) : '–') + '</b><span>km restants</span></div><div><b>' + (mins != null ? (mins < 60 ? mins + "'" : Math.floor(mins / 60) + 'h' + ('0' + mins % 60).slice(-2)) : '–') + '</b><span>en route</span></div></div>') +
+    (done ? '' : '<div class="legend"><span><i style="background:#2BD47D"></i>Déjà parcouru</span><span><i style="background:repeating-linear-gradient(90deg,#FF7A1A 0 3px,transparent 3px 7px)"></i>Reste à faire</span></div>') +
     (stale ? '<div class="warn">Pas de nouvelle position depuis ' + ago + ' min (zone sans réseau ?)</div>' : '');
 }
 function poll() {
