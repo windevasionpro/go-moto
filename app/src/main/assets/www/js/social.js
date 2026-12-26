@@ -1196,17 +1196,16 @@ __mark('social.js');
 
   /* itinéraire réel (OSRM) */
   var routeLayer = null;
-  function drawRoute(from, to) {
+  function drawRoute(from, to, via) {
     if (!mapObj) return;
+    var pts = [from].concat(via || [], [to]);
     fetch(
       'https://router.project-osrm.org/route/v1/driving/' +
-        from.lon +
-        ',' +
-        from.lat +
-        ';' +
-        to.lon +
-        ',' +
-        to.lat +
+        pts
+          .map(function (q) {
+            return q.lon + ',' + q.lat;
+          })
+          .join(';') +
         '?overview=full&geometries=geojson'
     )
       .then(function (r) {
@@ -1228,11 +1227,9 @@ __mark('social.js');
         drawSheet();
       })
       .catch(function () {
-        MS.route = {
-          min: Math.round(((km(from.lat, from.lon, to.lat, to.lon) * 1.3) / 50) * 60 + 3),
-          km: km(from.lat, from.lon, to.lat, to.lon) * 1.3,
-          est: true
-        };
+        var d = 0;
+        for (var i = 1; i < pts.length; i++) d += km(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
+        MS.route = { min: Math.round(((d * 1.3) / 50) * 60 + 3), km: d * 1.3, est: true };
         drawSheet();
       });
   }
@@ -1373,6 +1370,82 @@ __mark('social.js');
     );
   }
 
+  /* ---------- étapes ---------- */
+  function nextStopHtml() {
+    var st = tripStops();
+    if (!st.length) return '';
+    return (
+      '<div class="stopnext"><span class="stopmk">→</span><span class="t2" style="flex:1"><b>' +
+      esc(st[0].label.split(',')[0]) +
+      '</b><span>Prochaine étape' +
+      (st.length > 1 ? ' · encore ' + (st.length - 1) + ' après' : '') +
+      '</span></span><button class="btn2 ok" data-a="stopdone">✓ Faite</button></div>'
+    );
+  }
+  window.nextStopHtml = nextStopHtml;
+  function hasDest() {
+    var od = S.addr.other || {};
+    return !S.current && window._destFresh && od.lat != null;
+  }
+  function stopsHtml() {
+    var st = S.stops || [];
+    return (
+      '<div class="stops">' +
+      st
+        .map(function (x, i) {
+          return (
+            '<div class="stoprow"><span class="stopmk">' +
+            (i + 1) +
+            '</span><span class="t2" style="flex:1"><b>' +
+            esc(x.label.split(',')[0]) +
+            '</b></span><button class="xbtn" data-a="stopdel" data-i="' +
+            i +
+            '" aria-label="Retirer l’étape">✕</button></div>'
+          );
+        })
+        .join('') +
+      '<button class="stopadd" data-a="stophelp">＋ Ajouter une étape</button></div>'
+    );
+  }
+  function addStop(x) {
+    S.stops = (S.stops || []).concat([{ label: x.label || 'Étape', lat: x.lat, lon: x.lon }]).slice(0, 8);
+    MS.route = null;
+    save();
+    toast('Étape ajoutée');
+    render();
+  }
+  ACT.stophelp = function () {
+    toast('Touche la carte ou une station pour l’ajouter en étape');
+  };
+  ACT.stopdel = function (el) {
+    (S.stops || []).splice(+el.dataset.i, 1);
+    MS.route = null;
+    save();
+    render();
+  };
+  ACT.ptstop = function () {
+    var x = MS.pt;
+    if (!x) return;
+    clearPoint();
+    addStop({ label: x.label || 'Point sur la carte', lat: x.lat, lon: x.lon });
+  };
+  ACT.ststop = function () {
+    var x = MS.st;
+    if (!x) return;
+    MS.st = null;
+    addStop({ label: (x.name !== 'Station' ? x.name + ', ' : 'Station, ') + (x.city || ''), lat: x.lat, lon: x.lon });
+  };
+  /* pendant le trajet : étape atteinte, on passe à la suivante */
+  ACT.stopdone = function () {
+    var st = tripStops();
+    if (!st.length) return;
+    st[0].done = true;
+    save();
+    toast(tripStops().length ? 'Cap sur la prochaine étape' : 'Cap sur la destination');
+    render();
+    openWaze(S.current.dest);
+  };
+
   /* balade libre : on trace le parcours sans destination ni navigation */
   function freeHtml() {
     var smsOn = S.smsDefault !== false;
@@ -1442,6 +1515,7 @@ __mark('social.js');
         '</b><span>km/h</span></div><div><b id="rtime">' +
         (mins < 60 ? mins + "'" : Math.floor(mins / 60) + 'h' + ('0' + (mins % 60)).slice(-2)) +
         '</b><span>en route</span></div></div>' +
+        nextStopHtml() +
         (c.dest === 'free'
           ? '<button class="big2" data-a="arrivee">✓ Terminer la balade</button>'
           : '<div class="grid2"><button class="btn2 wz" data-a="waze">' +
@@ -1481,11 +1555,13 @@ __mark('social.js');
           );
         }).join('') +
         '</div>' +
-        '<div class="grid2"><button class="btn2 go" data-a="stgo">' +
-        sv('arrow', 18) +
-        ' Départ</button><button class="btn2 wz" data-a="stwaze">' +
-        (navApp() === 'maps' ? 'Maps' : 'Waze') +
-        '</button></div>'
+        (hasDest()
+          ? '<div class="grid2"><button class="btn2 go" data-a="ststop">＋ En étape</button><button class="btn2" data-a="stgo">Nouvelle destination</button></div>'
+          : '<div class="grid2"><button class="btn2 go" data-a="stgo">' +
+            sv('arrow', 18) +
+            ' Départ</button><button class="btn2 wz" data-a="stwaze">' +
+            (navApp() === 'maps' ? 'Maps' : 'Waze') +
+            '</button></div>')
       );
     }
     if (MS.pt) {
@@ -1502,11 +1578,13 @@ __mark('social.js');
           ? (x.label && x.label.indexOf(',') > 0 ? ' · ' : '') + dp.toFixed(1).replace('.', ',') + ' km'
           : '') +
         '</span></span><button class="xbtn" data-a="ptclose" aria-label="Fermer">✕</button></div>' +
-        '<div class="grid2"><button class="btn2 go" data-a="ptgo">' +
-        sv('arrow', 18) +
-        ' Y aller</button><button class="btn2 wz" data-a="ptnav">' +
-        (navApp() === 'maps' ? 'Maps' : 'Waze') +
-        '</button></div>'
+        (hasDest()
+          ? '<div class="grid2"><button class="btn2 go" data-a="ptstop">＋ En étape</button><button class="btn2" data-a="ptgo">Nouvelle destination</button></div>'
+          : '<div class="grid2"><button class="btn2 go" data-a="ptgo">' +
+            sv('arrow', 18) +
+            ' Y aller</button><button class="btn2 wz" data-a="ptnav">' +
+            (navApp() === 'maps' ? 'Maps' : 'Waze') +
+            '</button></div>')
       );
     }
     if (MS.free) return freeHtml();
@@ -1531,6 +1609,7 @@ __mark('social.js');
         '" aria-label="Enregistrer">' +
         sv('star', 18) +
         '</button></div>' +
+        stopsHtml() +
         '<div class="eta2"><div><b>' +
         (r ? (r.min < 60 ? r.min + ' min' : Math.floor(r.min / 60) + 'h' + ('0' + (r.min % 60)).slice(-2)) : '…') +
         '</b><span>trajet</span></div><div><b>' +
@@ -1996,8 +2075,20 @@ __mark('social.js');
         : window._destFresh
           ? od
           : null;
-      if (dest && dest.lat != null && (c || window._destFresh))
+      if (dest && dest.lat != null && (c || window._destFresh)) {
         L.marker([dest.lat, dest.lon], { icon: pinIcon('flag', '#2A231B', acc()), zIndexOffset: 900 }).addTo(mapObj);
+        tripStops().forEach(function (x, i) {
+          L.marker([x.lat, x.lon], {
+            icon: L.divIcon({
+              className: '',
+              html: '<div class="stopmk">' + (i + 1) + '</div>',
+              iconSize: [28, 28],
+              iconAnchor: [14, 14]
+            }),
+            zIndexOffset: 800
+          }).addTo(mapObj);
+        });
+      }
       geo().then(function (p) {
         if (!mapObj) return;
         if (p) {
@@ -2005,7 +2096,7 @@ __mark('social.js');
           markers.me = L.marker([p.lat, p.lon], { icon: meIcon(!!S.current), zIndexOffset: 1000 }).addTo(mapObj);
         }
         if (dest && dest.lat != null && (c || window._destFresh)) {
-          if (p) drawRoute(p, dest);
+          if (p) drawRoute(p, dest, tripStops());
           else mapObj.setView([dest.lat, dest.lon], 15);
         } else if (p) mapObj.setView([p.lat, p.lon], 14);
         loadStations();

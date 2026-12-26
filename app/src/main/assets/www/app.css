@@ -4899,3 +4899,50 @@ html[data-theme='sable'] .vbh {
   font-size: 28px !important;
   margin: 0 !important;
 }
+
+/* étapes d'un trajet */
+.stops {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+.stoprow,
+.stopnext {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: var(--card2, rgba(255, 255, 255, 0.06));
+}
+.stopnext {
+  margin: 8px 0;
+}
+.stopnext .btn2 {
+  flex: none;
+  padding: 8px 12px;
+  min-height: 0;
+}
+.stopmk {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--acc);
+  color: var(--onacc);
+  font: 800 13px system-ui;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.stopadd {
+  border: 1px dashed var(--line, rgba(255, 255, 255, 0.25));
+  background: none;
+  color: var(--acc);
+  border-radius: 12px;
+  padding: 8px;
+  font: 700 14px system-ui;
+  cursor: pointer;
+}

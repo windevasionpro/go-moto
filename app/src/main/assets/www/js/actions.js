@@ -1,7 +1,11 @@
 /* Go Ride — actions.js : Actions déclenchées par les boutons (objet ACT, attribut data-a) et gestion des clics / saisies. */
 /* ---------- actions ---------- */
-function routeMin(p, a) {
-  var est = Math.round(((hav(p.lat, p.lon, a.lat, a.lon) * 1.3) / 50) * 60 + 3);
+/* durée estimée (minutes) de p à a, en passant par les étapes via */
+function routeMin(p, a, via) {
+  var pts = [p].concat(via || [], [a]),
+    d = 0;
+  for (var i = 1; i < pts.length; i++) d += hav(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
+  var est = Math.round(((d * 1.3) / 50) * 60 + 3 + (pts.length - 2) * 5);
   var ctl = window.AbortController ? new AbortController() : null;
   if (ctl)
     setTimeout(function () {
@@ -9,13 +13,11 @@ function routeMin(p, a) {
     }, 5000);
   return fetch(
     'https://router.project-osrm.org/route/v1/driving/' +
-      p.lon +
-      ',' +
-      p.lat +
-      ';' +
-      a.lon +
-      ',' +
-      a.lat +
+      pts
+        .map(function (q) {
+          return q.lon + ',' + q.lat;
+        })
+        .join(';') +
       '?overview=false',
     ctl ? { signal: ctl.signal } : {}
   )
@@ -102,11 +104,12 @@ function startTrip(dest, checked, smsOverride) {
   }
   /* dest = 'home', 'work', 'other' (adresse choisie) ou 'free' (balade libre : trace sans destination) */
   var free = dest === 'free';
+  var via = free ? [] : (S.stops || []).slice();
   toast('Je récupère ta position…', 0);
   geo()
     .then(function (p) {
       var a = free ? {} : S.addr[dest] || {};
-      return (p && a.lat != null ? routeMin(p, a) : Promise.resolve(null)).then(function (mins) {
+      return (p && a.lat != null ? routeMin(p, a, via) : Promise.resolve(null)).then(function (mins) {
         return [p, a, mins];
       });
     })
@@ -117,6 +120,14 @@ function startTrip(dest, checked, smsOverride) {
         eta = null,
         txt = tripWord() ? 'Départ en ' + tripWord() : 'Je pars 📍';
       txt += free ? '\nBalade libre, sans destination' : '\nDestination : ' + destLabel(dest);
+      if (via.length)
+        txt +=
+          '\nÉtapes : ' +
+          via
+            .map(function (x) {
+              return x.label.split(',')[0];
+            })
+            .join(', ');
       if (mins != null) {
         eta = Date.now() + mins * 60000;
         txt +=
@@ -133,8 +144,12 @@ function startTrip(dest, checked, smsOverride) {
         lat2: a.lat,
         lon2: a.lon,
         eta: eta,
-        sms: smsOn
+        sms: smsOn,
+        stops: via.map(function (x) {
+          return { label: x.label, lat: x.lat, lon: x.lon, done: false };
+        })
       };
+      S.stops = [];
       window._destFresh = false;
       save();
       toast('C\u2019est parti ' + tripIco());
@@ -212,6 +227,10 @@ function endTrip(silent) {
     trip.sms = c.sms !== false;
     var noVeh = tripKind() === 'none';
     if (c.dest === 'free') trip.free = true;
+    if (c.stops && c.stops.length)
+      trip.stops = c.stops.map(function (x) {
+        return x.label.split(',')[0];
+      });
     trip.veh = S.tripLoan ? S.tripLoan.name + ' (prêt de ' + S.tripLoan.ownerName + ')' : noVeh ? '' : vName();
     trip.ico = tripIco();
     if (!noVeh) trip.vid = S.bike.vid;
@@ -473,7 +492,7 @@ var ACT = {
     });
   },
   waze: function () {
-    if (S.current && S.current.dest === 'free') return;
+    if (S.current && S.current.dest === 'free' && !tripStops().length) return;
     openWaze(S.current ? S.current.dest : 'home');
   },
   updlink: function () {
@@ -635,6 +654,7 @@ var ACT = {
   },
   cleardest: function () {
     S.addr.other = { label: '', lat: null, lon: null };
+    S.stops = [];
     window._destFresh = false;
     if (window.MapState) {
       MapState.route = null;

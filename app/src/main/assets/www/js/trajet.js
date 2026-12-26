@@ -33,6 +33,7 @@ function rideCard(c) {
     '<span>✅ SMS envoyé</span><span>' +
     (t.on ? '✅' : '➖') +
     ' Trace GPS</span></div>' +
+    (window.nextStopHtml ? nextStopHtml() : '') +
     (c.dest === 'free'
       ? '<button class="btn a" style="width:100%;justify-content:center" data-a="arrivee">' +
         ic('check', 'currentColor', 20) +

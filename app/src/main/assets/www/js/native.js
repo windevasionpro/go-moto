@@ -75,9 +75,38 @@ function navGo(lat, lon, label) {
   if (N && N.openWaze) N.openWaze(u);
   else open(u);
 }
+/* étapes pas encore faites : celles du trajet en cours, sinon celles prévues avant le départ */
+function tripStops() {
+  var c = S.current;
+  return ((c ? c.stops : S.stops) || []).filter(function (x) {
+    return !x.done;
+  });
+}
+/* lance la navigation vers la destination. Avec des étapes : Google Maps reçoit tout l'itinéraire,
+   Waze (une seule destination possible) reçoit la prochaine étape. */
 function openWaze(dest) {
-  var a = S.addr[dest || 'home'] || {};
-  navGo(a.lat, a.lon, a.label);
+  var a = S.addr[dest || 'home'] || {},
+    st = S.current ? tripStops() : [];
+  if (S.current && S.current.dest === 'other' && S.current.lat2 != null)
+    a = { lat: S.current.lat2, lon: S.current.lon2, label: S.current.label };
+  if (!st.length) return navGo(a.lat, a.lon, a.label);
+  if (navApp() === 'maps' && a.lat != null)
+    return open(
+      'https://www.google.com/maps/dir/?api=1&destination=' +
+        a.lat +
+        ',' +
+        a.lon +
+        '&waypoints=' +
+        encodeURIComponent(
+          st
+            .map(function (x) {
+              return x.lat + ',' + x.lon;
+            })
+            .join('|')
+        ) +
+        '&travelmode=driving'
+    );
+  navGo(st[0].lat, st[0].lon, st[0].label);
 }
 function hash(pw, salt) {
   if (N && N.hash) return Promise.resolve(N.hash(pw, salt));
