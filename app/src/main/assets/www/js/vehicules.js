@@ -90,12 +90,29 @@ function vName(b) {
   b = b || S.bike || {};
   return b.surnom || [b.marque, b.modele].filter(Boolean).join(' ') || vMine(b);
 }
+/* un véhicule est-il enregistré ? (sinon on part « sans véhicule ») */
+function hasVehicle() {
+  var b = S.bike || {};
+  return !!(b.marque || b.modele || b.surnom);
+}
+/* véhicule du prochain trajet : 'moto', 'auto', 'van', ou 'none' si on part sans véhicule */
 function tripKind() {
-  return S.tripLoan ? (S.tripLoan.kind === 'auto' || S.tripLoan.kind === 'van' ? S.tripLoan.kind : 'moto') : vKind();
+  if (S.tripLoan) return S.tripLoan.kind === 'auto' || S.tripLoan.kind === 'van' ? S.tripLoan.kind : 'moto';
+  if (S.tripNoVeh || !hasVehicle()) return 'none';
+  return vKind();
 }
 function tripWord() {
   var k = tripKind();
+  if (k === 'none') return '';
   return k === 'moto' ? 'moto 🏍️' : 'voiture ' + (S.tripLoan ? (k === 'van' ? '🚐' : '🚗') : vIco());
+}
+function tripIco() {
+  return { moto: '🏍️', auto: '🚗', van: '🚐', none: '📍' }[tripKind()];
+}
+/* texte du gros bouton : « Départ en moto 🏍️ », « Départ » sans véhicule */
+function departLabel(free) {
+  var w = tripWord();
+  return (free ? 'Lancer la balade' : 'Départ') + (w ? ' en ' + w : '');
 }
 function vType(b) {
   if (vKind(b) === 'moto') return 'Moto';

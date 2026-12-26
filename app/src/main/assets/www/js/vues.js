@@ -787,6 +787,9 @@ function destV() {
     (ok ? esc(a.label) : '') +
     '" placeholder="🔎 Adresse, magasin, société…" autocomplete="off"><div class="sug" id="sug-other" hidden></div><div id="addrst-other" hidden></div></div>' +
     (ok
+      ? ''
+      : '<button class="big" data-a="freeride" style="min-height:64px"><span style="font-size:28px">🛣️</span><span><b>Balade libre</b><span>Sans destination, je trace ton parcours</span></span></button>') +
+    (ok
       ? '<button class="big" data-a="pars" data-dest="other" style="min-height:76px">' +
         ic('send', 'currentColor', 32) +
         '<span><b>Départ</b><span>' +

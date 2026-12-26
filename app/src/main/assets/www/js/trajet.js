@@ -14,8 +14,11 @@ function rideCard(c) {
     '<div class="card ride"><div class="row"><span class="live"><i></i>EN ROUTE</span><span class="row" style="gap:10px"><span class="muted" id="rtime">' +
     (mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h ' + ('0' + (mins % 60)).slice(-2)) +
     '</span><button class="xbtn" data-a="canceltrip" aria-label="Annuler le trajet">✕</button></span></div>' +
-    '<div class="muted">Vers ' +
-    (c.dest === 'work' ? 'le travail' : c.dest === 'home' ? 'la maison' : esc(c.label || 'destination')) +
+    '<div class="muted">' +
+    (c.dest === 'free'
+      ? 'Balade libre'
+      : 'Vers ' +
+        (c.dest === 'work' ? 'le travail' : c.dest === 'home' ? 'la maison' : esc(c.label || 'destination'))) +
     (c.eta ? ' · arrivée vers ' + fmtT(new Date(c.eta)) : '') +
     '</div>' +
     '<div class="rstats"><div><b id="rkm">' +
@@ -30,15 +33,19 @@ function rideCard(c) {
     '<span>✅ SMS envoyé</span><span>' +
     (t.on ? '✅' : '➖') +
     ' Trace GPS</span></div>' +
-    '<div class="grid2"><button class="btn" data-a="waze">' +
-    ic('nav', 'currentColor', 20) +
-    ' ' +
-    (navApp() === 'maps' ? 'Maps' : 'Waze') +
-    '</button><button class="btn a" data-a="arrivee">' +
-    ic('check', 'currentColor', 20) +
-    ' Bien ' +
-    E('arrivé', 'arrivée') +
-    '</button></div></div>'
+    (c.dest === 'free'
+      ? '<button class="btn a" style="width:100%;justify-content:center" data-a="arrivee">' +
+        ic('check', 'currentColor', 20) +
+        ' Terminer la balade</button></div>'
+      : '<div class="grid2"><button class="btn" data-a="waze">' +
+        ic('nav', 'currentColor', 20) +
+        ' ' +
+        (navApp() === 'maps' ? 'Maps' : 'Waze') +
+        '</button><button class="btn a" data-a="arrivee">' +
+        ic('check', 'currentColor', 20) +
+        ' Bien ' +
+        E('arrivé', 'arrivée') +
+        '</button></div></div>')
   );
 }
 var rideTimer = 0;
@@ -91,7 +98,7 @@ function showRecap(i) {
   var day = d0.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' });
   day = day.charAt(0).toUpperCase() + day.slice(1);
   var who = isUser() && S.rider.prenom ? ', ' + esc(S.rider.prenom) : '';
-  var title = (t.ico && t.ico !== '🏍️' ? 'Bien ' + E('arrivé', 'arrivée') : 'Belle balade') + who + ' ! 🏁';
+  var title = (!t.free && t.ico && t.ico !== '🏍️' ? 'Bien ' + E('arrivé', 'arrivée') : 'Belle balade') + who + ' ! 🏁';
   var st = function (lab, val) {
     return '<div class="rcst"><span>' + lab + '</span>' + val + '</div>';
   };

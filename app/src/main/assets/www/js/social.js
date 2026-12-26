@@ -881,6 +881,7 @@ __mark('social.js');
   function showPoint(lat, lon) {
     MS.st = null;
     MS.results = null;
+    MS.free = false;
     MS.pt = { lat: lat, lon: lon, label: null };
     if (ptMarker) ptMarker.remove();
     ptMarker = L.marker([lat, lon], { icon: pinIcon('flag', acc(), 'var(--onacc)') }).addTo(mapObj);
@@ -1159,6 +1160,7 @@ __mark('social.js');
         })
           .on('click', function () {
             clearPoint();
+            MS.free = false;
             MS.st = x;
             loadStations.redraw();
             drawSheet();
@@ -1179,6 +1181,7 @@ __mark('social.js');
         })
           .on('click', function () {
             clearPoint();
+            MS.free = false;
             MS.st = x;
             loadStations.redraw();
             drawSheet();
@@ -1297,12 +1300,116 @@ __mark('social.js');
       sv('fuel', 24) +
       '</button><button class="mfab" data-a="centerme" aria-label="Me centrer">' +
       sv('target', 22) +
-      '</button></div>' +
+      '</button>' +
+      (S.current ? '' : '<button class="mfab" data-a="freeride" aria-label="Balade libre">🛣️</button>') +
+      '</div>' +
       '<div class="msheet" id="msheet">' +
       sheetHtml() +
       '</div></div>'
     );
   }
+
+  /* « Avec quoi tu pars ? » : mes véhicules, ceux prêtés par mes amis, ou aucun */
+  function vehPickHtml() {
+    var LO = loansForMe(),
+      none = tripKind() === 'none';
+    if (!hasVehicle() && !LO.length) return '';
+    var chip = function (on, attrs, ico, title, sub) {
+      return (
+        '<button class="vpk' +
+        (on ? ' on' : '') +
+        '" ' +
+        attrs +
+        '><span class="vpe">' +
+        ico +
+        '</span><span class="t2"><b>' +
+        title +
+        '</b><span>' +
+        sub +
+        '</span></span><i class="rd"></i></button>'
+      );
+    };
+    return (
+      '<div class="sh2" style="margin-top:4px">AVEC QUOI TU PARS ?</div><div class="vpick">' +
+      (hasVehicle()
+        ? vOrdered()
+            .map(function (v) {
+              var b = v.bike;
+              var sub =
+                vType(b) +
+                (b.kind === 'moto' || !b.kind
+                  ? equip().intercom === 'oui'
+                    ? ' · intercom ' + esc(equip().marque || '') + ' ✓'
+                    : ''
+                  : b.energie
+                    ? ' · ' + esc(b.energie)
+                    : '');
+              return chip(
+                v.cur && !S.tripLoan && !none,
+                'data-a="pickv" data-vid="' + esc(b.vid || '') + '"',
+                vIco(b),
+                esc(vName(b)),
+                sub
+              );
+            })
+            .join('')
+        : '') +
+      chip(none, 'data-a="picknone"', '📍', 'Sans véhicule', 'à pied, passager…') +
+      '</div>' +
+      (LO.length
+        ? '<div class="sh2" style="margin-top:2px">🔑 PRÊTÉS PAR TES AMIS</div><div class="vpick">' +
+          LO.map(function (x, i) {
+            var on = S.tripLoan && S.tripLoan.owner === x.owner && S.tripLoan.vid === x.vid;
+            return chip(
+              on,
+              'data-a="pickloan" data-lo="' + i + '"',
+              { auto: '🚗', van: '🚐' }[x.kind] || '🏍️',
+              esc(x.name),
+              'à ' + esc(x.ownerName)
+            );
+          }).join('') +
+          '</div>'
+        : '')
+    );
+  }
+
+  /* balade libre : on trace le parcours sans destination ni navigation */
+  function freeHtml() {
+    var smsOn = S.smsDefault !== false;
+    return (
+      '<div class="grab"></div><div class="row"><span class="ic2 pt">🛣️</span><span class="t2" style="flex:1"><b>Balade libre</b>' +
+      '<span>Pas de destination : je trace ton parcours jusqu’à ce que tu termines.</span></span>' +
+      '<button class="xbtn" data-a="freeclose" aria-label="Fermer">✕</button></div>' +
+      vehPickHtml() +
+      '<button class="smsrow" data-a="smstgl"><span>✉️ Prévenir mes proches par SMS</span><span class="tgl' +
+      (smsOn ? ' on' : '') +
+      '"><i></i></span></button>' +
+      '<button class="big2" data-a="pars" data-dest="free">' +
+      sv('arrow', 22) +
+      ' ' +
+      departLabel(true) +
+      '</button>'
+    );
+  }
+  ACT.freeride = function () {
+    clearPoint();
+    MS.st = null;
+    MS.results = null;
+    MS.free = true;
+    window._destFresh = false;
+    if (view !== 'carte') return go('carte');
+    drawSheet();
+  };
+  ACT.freeclose = function () {
+    MS.free = false;
+    drawSheet();
+  };
+  ACT.picknone = function () {
+    S.tripLoan = null;
+    S.tripNoVeh = true;
+    save();
+    drawSheet();
+  };
 
   /* panneau du bas */
   function sheetHtml() {
@@ -1311,16 +1418,20 @@ __mark('social.js');
       fresh = window._destFresh && od.lat != null,
       x;
     if (!c && MS.results) return resultsHtml();
+    if (c) MS.free = false;
     if (c) {
       var t = trk(),
         mins = Math.max(0, Math.round((Date.now() - c.start) / 60000));
       return (
-        '<div class="grab"></div><div class="row"><span class="t2"><b>Vers ' +
-        (c.dest === 'work'
-          ? 'le travail'
-          : c.dest === 'home'
-            ? 'la maison'
-            : esc((c.label || 'destination').split(',')[0])) +
+        '<div class="grab"></div><div class="row"><span class="t2"><b>' +
+        (c.dest === 'free'
+          ? 'Balade libre'
+          : 'Vers ' +
+            (c.dest === 'work'
+              ? 'le travail'
+              : c.dest === 'home'
+                ? 'la maison'
+                : esc((c.label || 'destination').split(',')[0]))) +
         '</b><span>' +
         (c.eta ? 'Arrivée vers ' + fmtT(new Date(c.eta)) : 'Trajet en cours') +
         '</span></span><button class="xbtn" data-a="canceltrip" aria-label="Annuler le trajet">✕</button></div>' +
@@ -1331,9 +1442,11 @@ __mark('social.js');
         '</b><span>km/h</span></div><div><b id="rtime">' +
         (mins < 60 ? mins + "'" : Math.floor(mins / 60) + 'h' + ('0' + (mins % 60)).slice(-2)) +
         '</b><span>en route</span></div></div>' +
-        '<div class="grid2"><button class="btn2 wz" data-a="waze">' +
-        (navApp() === 'maps' ? 'Maps' : 'Waze') +
-        '</button><button class="btn2 ok" data-a="arrivee">✓ Terminer</button></div>'
+        (c.dest === 'free'
+          ? '<button class="big2" data-a="arrivee">✓ Terminer la balade</button>'
+          : '<div class="grid2"><button class="btn2 wz" data-a="waze">' +
+            (navApp() === 'maps' ? 'Maps' : 'Waze') +
+            '</button><button class="btn2 ok" data-a="arrivee">✓ Terminer</button></div>')
       );
     }
     if (MS.st) {
@@ -1396,6 +1509,7 @@ __mark('social.js');
         '</button></div>'
       );
     }
+    if (MS.free) return freeHtml();
     if (fresh) {
       var r = MS.route,
         parts = od.label.split(','),
@@ -1424,66 +1538,14 @@ __mark('social.js');
         '</b><span>distance</span></div><div><b>' +
         (r ? fmtT(new Date(Date.now() + r.min * 60000)) : '…') +
         '</b><span>arrivée</span></div></div>' +
-        (vehicles().length > 1 || loansForMe().length
-          ? '<div class="sh2" style="margin-top:4px">AVEC QUOI TU PARS ?</div><div class="vpick">' +
-            vOrdered()
-              .map(function (v) {
-                var b = v.bike;
-                return (
-                  '<button class="vpk' +
-                  (v.cur && !S.tripLoan ? ' on' : '') +
-                  '" data-a="pickv" data-vid="' +
-                  esc(b.vid || '') +
-                  '"><span class="vpe">' +
-                  vIco(b) +
-                  '</span><span class="t2"><b>' +
-                  esc(vName(b)) +
-                  '</b><span>' +
-                  vType(b) +
-                  (b.kind === 'moto' || !b.kind
-                    ? equip().intercom === 'oui'
-                      ? ' · intercom ' + esc(equip().marque || '') + ' ✓'
-                      : ''
-                    : b.energie
-                      ? ' · ' + esc(b.energie)
-                      : '') +
-                  '</span></span><i class="rd"></i></button>'
-                );
-              })
-              .join('') +
-            '</div>'
-          : '') +
-        (function () {
-          var LO = loansForMe();
-          if (!LO.length) return '';
-          return (
-            '<div class="sh2" style="margin-top:2px">🔑 PRÊTÉS PAR TES AMIS</div><div class="vpick">' +
-            LO.map(function (x, i) {
-              var on = S.tripLoan && S.tripLoan.owner === x.owner && S.tripLoan.vid === x.vid;
-              return (
-                '<button class="vpk' +
-                (on ? ' on' : '') +
-                '" data-a="pickloan" data-lo="' +
-                i +
-                '"><span class="vpe">' +
-                ({ auto: '🚗', van: '🚐' }[x.kind] || '🏍️') +
-                '</span><span class="t2"><b>' +
-                esc(x.name) +
-                '</b><span>à ' +
-                esc(x.ownerName) +
-                '</span></span><i class="rd"></i></button>'
-              );
-            }).join('') +
-            '</div>'
-          );
-        })() +
+        vehPickHtml() +
         '<button class="smsrow" data-a="smstgl"><span>✉️ Prévenir mes proches par SMS</span><span class="tgl' +
         (smsOn ? ' on' : '') +
         '"><i></i></span></button>' +
         '<button class="big2" data-a="pars" data-dest="other">' +
         sv('arrow', 22) +
-        ' Départ en ' +
-        tripWord() +
+        ' ' +
+        departLabel() +
         '</button>'
       );
     }
@@ -1626,11 +1688,13 @@ __mark('social.js');
     var x = loansForMe()[+el.dataset.lo];
     if (!x) return;
     S.tripLoan = x;
+    S.tripNoVeh = false;
     save();
     drawSheet();
   };
   ACT.pickv = function (el) {
     S.tripLoan = null;
+    S.tripNoVeh = false;
     var vb = vehicles().filter(function (v) {
       return (v.bike.vid || '') === el.dataset.vid;
     })[0];

@@ -56,12 +56,14 @@ function isPerson(name, lab) {
   return false;
 }
 function arrivalPlace(c) {
+  if (c.dest === 'free') return 'Fin de la balade';
   if (c.dest === 'home') return 'À la maison';
   if (c.dest === 'work') return 'Au travail';
   var n = c.name || (c.label || 'destination').split(',')[0].trim();
   return (isPerson(n, c.label) ? 'Chez ' : 'À ') + n;
 }
 function destLabel(dest) {
+  if (dest === 'free') return 'Balade libre';
   if (dest === 'home') return 'Maison';
   if (dest === 'work') return 'Travail';
   var a = S.addr[dest] || {},
@@ -98,10 +100,12 @@ function startTrip(dest, checked, smsOverride) {
       .slice(0, 5);
     save();
   }
+  /* dest = 'home', 'work', 'other' (adresse choisie) ou 'free' (balade libre : trace sans destination) */
+  var free = dest === 'free';
   toast('Je récupère ta position…', 0);
   geo()
     .then(function (p) {
-      var a = S.addr[dest];
+      var a = free ? {} : S.addr[dest] || {};
       return (p && a.lat != null ? routeMin(p, a) : Promise.resolve(null)).then(function (mins) {
         return [p, a, mins];
       });
@@ -111,8 +115,8 @@ function startTrip(dest, checked, smsOverride) {
         a = r[1],
         mins = r[2],
         eta = null,
-        txt = 'Départ en ' + tripWord();
-      txt += '\nDestination : ' + destLabel(dest);
+        txt = tripWord() ? 'Départ en ' + tripWord() : 'Je pars 📍';
+      txt += free ? '\nBalade libre, sans destination' : '\nDestination : ' + destLabel(dest);
       if (mins != null) {
         eta = Date.now() + mins * 60000;
         txt +=
@@ -133,12 +137,14 @@ function startTrip(dest, checked, smsOverride) {
       };
       window._destFresh = false;
       save();
-      toast('C\u2019est parti 🏍️');
+      toast('C\u2019est parti ' + tripIco());
       view = 'carte';
       if (N && N.startTrack)
         N.startTrack(
-          'Vers ' +
-            (dest === 'work' ? 'le travail' : dest === 'home' ? 'la maison' : (a.label || '').split(',')[0]) +
+          (free
+            ? 'Balade libre'
+            : 'Vers ' +
+              (dest === 'work' ? 'le travail' : dest === 'home' ? 'la maison' : (a.label || '').split(',')[0])) +
             (eta ? ' · arrivée vers ' + fmtT(new Date(eta)) : '')
         );
       var liveP = window.Social ? Social.startLive(dest, eta, p) : Promise.resolve(null);
@@ -153,7 +159,8 @@ function startTrip(dest, checked, smsOverride) {
         if (smsOn && N && N.startTripAlarm && eta)
           N.startTripAlarm(eta + S.alertMin * 60000, phones(S.contacts), S.rider.prenom || '');
         render();
-        if (window._smsOpened) {
+        if (free) window._smsOpened = false;
+        else if (window._smsOpened) {
           window._wazeAfterSms = dest;
           window._smsOpened = false;
         } else
@@ -182,7 +189,14 @@ function endTrip(silent) {
     var trip = {
       date: new Date(c.start).toISOString().slice(0, 16),
       from: '',
-      to: c.dest === 'work' ? 'Travail' : c.dest === 'home' ? 'Maison' : c.label || 'Destination',
+      to:
+        c.dest === 'free'
+          ? 'Balade'
+          : c.dest === 'work'
+            ? 'Travail'
+            : c.dest === 'home'
+              ? 'Maison'
+              : c.label || 'Destination',
       km: km,
       min: min,
       gps: !!real
@@ -196,10 +210,12 @@ function endTrip(silent) {
     trip.t1 = Date.now();
     trip.toName = c.name || trip.to;
     trip.sms = c.sms !== false;
-    trip.veh = S.tripLoan ? S.tripLoan.name + ' (prêt de ' + S.tripLoan.ownerName + ')' : vName();
-    trip.ico = { moto: '🏍️', auto: '🚗', van: '🚐' }[tripKind()];
-    trip.vid = S.bike.vid;
-    if (+S.bike.conso && !S.tripLoan) trip.conso = +S.bike.conso;
+    var noVeh = tripKind() === 'none';
+    if (c.dest === 'free') trip.free = true;
+    trip.veh = S.tripLoan ? S.tripLoan.name + ' (prêt de ' + S.tripLoan.ownerName + ')' : noVeh ? '' : vName();
+    trip.ico = tripIco();
+    if (!noVeh) trip.vid = S.bike.vid;
+    if (+S.bike.conso && !S.tripLoan && !noVeh) trip.conso = +S.bike.conso;
     var near = function (a, la, lo) {
       return a && a.lat != null && la != null && hav(a.lat, a.lon, la, lo) < 0.4;
     };
@@ -224,15 +240,22 @@ function endTrip(silent) {
       if (mv > 30) trip.mov = Math.max(1, Math.round(mv / 60));
     }
     S.trips.unshift(trip);
-    if (!S.tripLoan) {
+    if (S.tripLoan) trip.loan = { owner: S.tripLoan.owner, name: S.tripLoan.name };
+    else if (!noVeh) {
       S.bike.km = (+S.bike.km || 0) + km;
       S.checks.plein = (+S.checks.plein || 0) + km;
-    } else trip.loan = { owner: S.tripLoan.owner, name: S.tripLoan.name };
+    }
     S.tripLoan = null;
+    S.tripNoVeh = false;
     S.current = null;
     save();
     if (!silent && c.sms !== false)
-      sendSms(phones(S.contacts), E('Arrivé', 'Arrivée') + ' à destination 🏁\n' + arrivalPlace(c));
+      sendSms(
+        phones(S.contacts),
+        c.dest === 'free'
+          ? 'Fin de ma balade, ' + E('bien rentré', 'bien rentrée') + ' 🏁'
+          : E('Arrivé', 'Arrivée') + ' à destination 🏁\n' + arrivalPlace(c)
+      );
     render();
     if (!silent) {
       setTimeout(
@@ -450,6 +473,7 @@ var ACT = {
     });
   },
   waze: function () {
+    if (S.current && S.current.dest === 'free') return;
     openWaze(S.current ? S.current.dest : 'home');
   },
   updlink: function () {
