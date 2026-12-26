@@ -20,7 +20,7 @@ docs/                     Page GitHub Pages (accueil + ancienne page de suivi)
 | `Bridge` | Fonctions Android appelables depuis le JavaScript (objet `Native`) : stockage, GPS, SMS, notifications, mise à jour, etc. |
 | `LiveService` | Service au premier plan qui envoie la position à Firebase pendant un trajet partagé. |
 | `TripAlarmReceiver` | Alerte SMS aux proches si l'arrivée n'est pas confirmée à temps. |
-| `OverlayService`, `MediaHelper`, `MediaListener` | Bulle de contrôle de la musique par-dessus la navigation. |
+| `MediaHelper`, `MediaListener` | Titre de la musique en cours et commandes lecture / pause. |
 | `UpdateReceiver` | Retour de l'installateur Android après une mise à jour. |
 
 ### Interface (`app/src/main/assets/www`)
@@ -43,7 +43,7 @@ Scripts classiques (pas de bundler), chargés dans l'ordre par `index.html`. Ils
 - **Données des amis** : nettoyées à la réception (`cleanUser`, `cleanLive` dans `social.js`), puis toujours échappées avec `esc()` avant affichage.
 - **WebView** : pas d'accès aux fichiers. Seuls certains types de liens peuvent ouvrir une autre appli (`SAFE_SCHEMES`).
 - **Mise à jour** : seuls les APK publiés sur ce dépôt GitHub sont acceptés, et uniquement pour le paquet `fr.gomoto.app`.
-- **Firebase** : chaque utilisateur ne lit et n'écrit que ses propres données. La position en direct n'est lisible que par ses amis. Un lien de suivi ne donne accès qu'à son trajet.
+- **Firebase** : chaque utilisateur ne lit et n'écrit que ses propres données. Son profil (prénom, véhicules) et sa position en direct ne sont lisibles que par ses amis. Un lien de suivi ne donne accès qu'à son trajet.
 - **Version publiée** : compilée en *release*, donc non déboguable, et sans sauvegarde système (`allowBackup=false`).
 - La clé de signature et son mot de passe sont des secrets GitHub (`GOMOTO_KEYSTORE`, `GOMOTO_KS_PASS`). Ils ne sont jamais dans le dépôt.
 

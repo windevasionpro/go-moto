@@ -379,7 +379,7 @@ window.onNativeResume = function () {
       openWaze(wd);
     }, 400);
   }
-  syncBubble();
+  syncGenre();
   checkLoc();
   setTimeout(function () {
     var o = document.getElementById('permsheet');

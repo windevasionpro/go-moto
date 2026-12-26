@@ -26,7 +26,6 @@ public class MainActivity extends Activity {
     static final int REQ_PERMS = 42;
     static final int REQ_CONTACT = 43;
     static final int REQ_GPS = 44;
-    static final int REQ_VOICE = 45;
     int contactCbId = 0;
     WebView web;
     Bridge bridge;
@@ -35,10 +34,6 @@ public class MainActivity extends Activity {
     private void takeDo(Intent i) {
         if (i == null) return;
         takeGeo(i);
-        if (i.getComponent() != null && i.getComponent().getClassName().endsWith("VoiceAlias") && !i.getBooleanExtra("voice_done", false)) {
-            i.putExtra("voice_done", true);
-            getSharedPreferences(Bridge.PREFS, MODE_PRIVATE).edit().putString("pending_do", "voice").apply();
-        }
         String d = i.getStringExtra("do");
         if (d != null) { getSharedPreferences(Bridge.PREFS, MODE_PRIVATE).edit().putString("pending_do", d).apply(); i.removeExtra("do"); }
     }
@@ -339,35 +334,10 @@ public class MainActivity extends Activity {
             js("window.onNativeResume&&window.onNativeResume()");
             return;
         }
-        if (req == REQ_VOICE) {
-            String txt = "";
-            if (res == RESULT_OK && data != null) {
-                java.util.ArrayList<String> r = data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
-                if (r != null && !r.isEmpty()) txt = r.get(0);
-            }
-            js("window.onNativeVoice&&onNativeVoice(" + JSONObject.quote(txt) + ")");
-            return;
-        }
         if (req == REQ_FILE && fileCb != null) {
             fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
             fileCb = null;
         }
-    }
-
-    private void bubble(String action) {
-        try {
-            if (!android.provider.Settings.canDrawOverlays(this)) return;
-            android.content.SharedPreferences sp = getSharedPreferences(Bridge.PREFS, MODE_PRIVATE);
-            if (OverlayService.ACTION_SHOW.equals(action)) {
-                if (!sp.getBoolean("bubble_auto", true)) return;
-                // la bulle n'apparaît que si une navigation a été lancée depuis Go Ride (valable 4 h)
-                long at = sp.getLong("nav_at", 0);
-                if (at == 0 || System.currentTimeMillis() - at > 4L * 3600000L) return;
-            }
-            Intent i = new Intent(this, OverlayService.class).setAction(action);
-            if (OverlayService.ACTION_SHOW.equals(action)) startForegroundService(i);
-            else if (OverlayService.running) startService(i);
-        } catch (Exception ignored) { }
     }
 
     @Override
@@ -379,7 +349,6 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         takeDo(getIntent());
-        try { if (OverlayService.running) stopService(new Intent(this, OverlayService.class)); } catch (Exception ignored) { }
         if (web != null) web.evaluateJavascript("window.onNativeResume&&window.onNativeResume()", null);
     }
 

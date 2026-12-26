@@ -123,17 +123,6 @@ public class Bridge {
         try { act.stopService(new Intent(act, LiveService.class)); } catch (Exception ignored) { }
     }
 
-    /* ---------- bulle ---------- */
-    @JavascriptInterface
-    public boolean getBubbleAuto() {
-        return prefs.getBoolean("bubble_auto", true);
-    }
-
-    @JavascriptInterface
-    public void setBubbleAuto(boolean on) {
-        prefs.edit().putBoolean("bubble_auto", on).apply();
-    }
-
     /* ---------- enregistrement du trajet ---------- */
     @JavascriptInterface
     public void startTrack(String dest) {
@@ -193,15 +182,10 @@ public class Bridge {
         return o.toString();
     }
 
+    /** Genre de la personne : sert au SMS « bien arrivé / arrivée » envoyé par TripAlarmReceiver. */
     @JavascriptInterface
-    public void setNav(boolean on) {
-        prefs.edit().putLong("nav_at", on ? System.currentTimeMillis() : 0).apply();
-        if (!on) act.runOnUiThread(new Runnable() { @Override public void run() { act.stopService(new Intent(act, OverlayService.class)); } });
-    }
-
-    @JavascriptInterface
-    public void setBubbleConf(String json) {
-        prefs.edit().putString("bubble_conf", json).apply();
+    public void setGenre(String g) {
+        prefs.edit().putString("genre", "f".equals(g) ? "f" : "h").apply();
     }
 
     @JavascriptInterface
@@ -543,13 +527,11 @@ public class Bridge {
 
     @JavascriptInterface
     public void openWaze(String url) {
-        prefs.edit().putLong("nav_at", System.currentTimeMillis()).apply();
         act.openExternal(url);
     }
 
     @JavascriptInterface
     public void openMaps(String lat, String lon, String label) {
-        prefs.edit().putLong("nav_at", System.currentTimeMillis()).apply();
         String q = lat != null && !lat.isEmpty() ? lat + "," + lon : Uri.encode(label == null ? "" : label);
         try {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + q));
@@ -602,17 +584,6 @@ public class Bridge {
 
     /* ---------- autorisations ---------- */
     @JavascriptInterface
-    public boolean hasOverlayPermission() {
-        return Settings.canDrawOverlays(act);
-    }
-
-    @JavascriptInterface
-    public void requestOverlayPermission() {
-        Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + act.getPackageName()));
-        act.startActivity(i);
-    }
-
-    @JavascriptInterface
     public boolean hasNotifAccess() {
         return MediaHelper.hasAccess(act);
     }
@@ -648,59 +619,6 @@ public class Bridge {
                                 }
                             });
                 } catch (Throwable t) { openLocationSettings(); }
-            }
-        });
-    }
-
-    /* ---------- voix : reconnaissance + synthèse (passe dans le Cardo) ---------- */
-    private android.speech.tts.TextToSpeech tts;
-    private boolean ttsReady = false;
-    private String ttsPending = null;
-
-    private void initTts() {
-        if (tts != null) return;
-        tts = new android.speech.tts.TextToSpeech(act, new android.speech.tts.TextToSpeech.OnInitListener() {
-            @Override
-            public void onInit(int st) {
-                ttsReady = st == android.speech.tts.TextToSpeech.SUCCESS;
-                if (ttsReady) {
-                    tts.setLanguage(java.util.Locale.FRANCE);
-                    tts.setAudioAttributes(new android.media.AudioAttributes.Builder()
-                            .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build());
-                    tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
-                        @Override public void onStart(String id) { }
-                        @Override public void onDone(String id) { act.js("window.onNativeSpoken&&onNativeSpoken()"); }
-                        @Override public void onError(String id) { act.js("window.onNativeSpoken&&onNativeSpoken()"); }
-                    });
-                    if (ttsPending != null) { speak(ttsPending); ttsPending = null; }
-                } else act.js("window.onNativeSpoken&&onNativeSpoken()");
-            }
-        });
-    }
-
-    @JavascriptInterface
-    public void speak(String text) {
-        initTts();
-        if (!ttsReady) { ttsPending = text; return; }
-        tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "gm" + System.currentTimeMillis());
-    }
-
-    @JavascriptInterface
-    public void listen(final String prompt) {
-        act.runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                    i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                    i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "fr-FR");
-                    i.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, prompt == null ? "Je t'écoute" : prompt);
-                    i.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-                    act.startActivityForResult(i, MainActivity.REQ_VOICE);
-                } catch (Exception e) {
-                    act.js("window.onNativeVoice&&onNativeVoice('')");
-                }
             }
         });
     }

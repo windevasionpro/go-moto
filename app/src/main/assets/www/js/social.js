@@ -283,12 +283,50 @@ __mark('social.js');
           : null
     };
   }
+  /* Profil et trajet d'un ami. Ils ne sont lisibles qu'une fois l'amitié enregistrée des deux côtés :
+     si la base refuse (amitié pas encore finie d'écrire), on réessaie quelques secondes plus tard. */
+  var friendIds = {};
+  function watchFriend(fid) {
+    var retry = function () {
+      if (userRefs[fid]) userRefs[fid].off();
+      if (liveRefs[fid]) liveRefs[fid].off();
+      delete userRefs[fid];
+      delete liveRefs[fid];
+      setTimeout(function () {
+        if (friendIds[fid] && me) watchFriend(fid);
+      }, 5000);
+    };
+    if (!userRefs[fid]) {
+      userRefs[fid] = db.ref('users/' + fid);
+      userRefs[fid].on(
+        'value',
+        function (u) {
+          friends[fid] = cleanUser(u.val());
+          refresh();
+        },
+        retry
+      );
+    }
+    if (!liveRefs[fid]) {
+      liveRefs[fid] = db.ref('live/' + fid);
+      liveRefs[fid].on(
+        'value',
+        function (l) {
+          live[fid] = cleanLive(l.val());
+          loanWatch(fid);
+          refresh();
+          updMarkers();
+        },
+        retry
+      );
+    }
+  }
   function watchSocial() {
     db.ref('friends/' + me.uid).on('value', function (s) {
       var ids = s.val() || {};
-      Object.keys(liveRefs).forEach(function (fid) {
+      Object.keys(Object.assign({}, liveRefs, userRefs, friends)).forEach(function (fid) {
         if (!ids[fid]) {
-          liveRefs[fid].off();
+          if (liveRefs[fid]) liveRefs[fid].off();
           delete liveRefs[fid];
           delete live[fid];
           delete friends[fid];
@@ -298,24 +336,8 @@ __mark('social.js');
           }
         }
       });
-      Object.keys(ids).forEach(function (fid) {
-        if (!userRefs[fid]) {
-          userRefs[fid] = db.ref('users/' + fid);
-          userRefs[fid].on('value', function (u) {
-            friends[fid] = cleanUser(u.val());
-            refresh();
-          });
-        }
-        if (!liveRefs[fid]) {
-          liveRefs[fid] = db.ref('live/' + fid);
-          liveRefs[fid].on('value', function (l) {
-            live[fid] = cleanLive(l.val());
-            loanWatch(fid);
-            refresh();
-            updMarkers();
-          });
-        }
-      });
+      friendIds = ids;
+      Object.keys(ids).forEach(watchFriend);
       if (!Object.keys(ids).length) refresh();
     });
     db.ref('requests/' + me.uid).on('value', function (s) {
@@ -716,10 +738,11 @@ __mark('social.js');
       });
   };
   function accept(fid) {
-    db.ref('friends/' + me.uid + '/' + fid)
+    /* d'abord chez l'ami, puis chez moi : quand ma liste change, l'ami peut déjà être lu */
+    db.ref('friends/' + fid + '/' + me.uid)
       .set(true)
       .then(function () {
-        return db.ref('friends/' + fid + '/' + me.uid).set(true);
+        return db.ref('friends/' + me.uid + '/' + fid).set(true);
       })
       .then(function () {
         return db.ref('requests/' + me.uid + '/' + fid).remove();

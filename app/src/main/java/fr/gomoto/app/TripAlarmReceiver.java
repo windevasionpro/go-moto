@@ -96,7 +96,7 @@ public class TripAlarmReceiver extends BroadcastReceiver {
     }
     static String arr(android.content.Context c) {
         try {
-            String g = new org.json.JSONObject(c.getSharedPreferences(Bridge.PREFS, android.content.Context.MODE_PRIVATE).getString("bubble_conf", "{}")).optString("genre", "h");
+            String g = c.getSharedPreferences(Bridge.PREFS, android.content.Context.MODE_PRIVATE).getString("genre", "h");
             return "f".equals(g) ? "arrivée" : "arrivé";
         } catch (Exception e) { return "arrivé"; }
     }

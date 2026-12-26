@@ -79,9 +79,7 @@ function startTrip(dest, checked, smsOverride) {
     return permSheet('trip', function () {
       startTrip(dest, true, smsOverride);
     });
-  try {
-    syncBubble();
-  } catch (e) {}
+  syncGenre();
   if (smsOn && !S.contacts.length) {
     toast('Ajoute d’abord tes contacts');
     step = 4;
@@ -167,7 +165,6 @@ function startTrip(dest, checked, smsOverride) {
 }
 function endTrip(silent) {
   var c = S.current;
-  if (N && N.setNav) N.setNav(false);
   if (N && N.cancelTripAlarm) N.cancelTripAlarm();
   if (window.Social) Social.stopLive();
   if (!c) return;
@@ -425,7 +422,6 @@ var ACT = {
   canceltrip: function () {
     if (!S.current || !confirm('Annuler le trajet ? Aucun SMS ne sera envoyé.')) return;
     if (N && N.cancelTripAlarm) N.cancelTripAlarm();
-    if (N && N.setNav) N.setNav(false);
     if (N && N.stopTrack) {
       try {
         N.stopTrack();
@@ -766,7 +762,7 @@ var FIX = {
 
 document.addEventListener('click', function (e) {
   var t = e.target.closest(
-    '[data-carro],[data-fuel],[data-plaque],[data-permst],[data-ftab],[data-share],[data-vrest],[data-adedit],[data-favren],[data-favdel],[data-perm],[data-conso],[data-gv],[data-vkind],[data-vsw],[data-goent],[data-facit],[data-fac],[data-eq],[data-saved],[data-recent],[data-trace],[data-bub],[data-bubsize],[data-entmode],[data-entmonths],[data-ccw],[data-expw],[data-dwheel],[data-done],[data-delent],[data-sel],[data-year],[data-pickc],[data-none],[data-pick],[data-auth],[data-go],[data-a],[data-del],[data-chip],[data-edit],[data-fix],[data-media],[data-geo],[data-here],[data-call],[data-ride]'
+    '[data-carro],[data-fuel],[data-plaque],[data-permst],[data-ftab],[data-share],[data-vrest],[data-adedit],[data-favren],[data-favdel],[data-perm],[data-conso],[data-gv],[data-vkind],[data-vsw],[data-goent],[data-facit],[data-fac],[data-eq],[data-saved],[data-recent],[data-trace],[data-entmode],[data-entmonths],[data-ccw],[data-expw],[data-dwheel],[data-done],[data-delent],[data-sel],[data-year],[data-pickc],[data-none],[data-pick],[data-auth],[data-go],[data-a],[data-del],[data-chip],[data-edit],[data-fix],[data-media],[data-geo],[data-here],[data-call],[data-ride]'
   );
   if (!t) return;
   var d = t.dataset;
@@ -1010,22 +1006,6 @@ document.addEventListener('click', function (e) {
   }
   if (d.trace !== undefined) {
     showTrace(+d.trace);
-    return;
-  }
-  if (d.bub !== undefined) {
-    bubbleConf();
-    S.bubble[d.bub] = !S.bubble[d.bub];
-    save();
-    syncBubble();
-    render();
-    return;
-  }
-  if (d.bubsize !== undefined) {
-    bubbleConf();
-    S.bubble.size = d.bubsize;
-    save();
-    syncBubble();
-    render();
     return;
   }
   if (d.entmode !== undefined) {

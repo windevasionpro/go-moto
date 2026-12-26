@@ -729,22 +729,9 @@ function reglagesV() {
     '<div class="muted" style="text-align:center">Les infos de ton compte sont dans Menu › ton nom.</div>'
   );
 }
-function bubbleConf() {
-  var b = S.bubble || (S.bubble = { music: true, info: true, meteo: true, quick: true, size: 'm' });
-  var h = S.addr && S.addr.home;
-  return {
-    genre: (S.rider && S.rider.genre) || 'h',
-    music: b.music,
-    info: b.info,
-    meteo: b.meteo,
-    quick: b.quick,
-    size: b.size,
-    lat: h && h.lat != null ? h.lat : null,
-    lon: h && h.lon != null ? h.lon : null
-  };
-}
-function syncBubble() {
-  if (N && N.setBubbleConf) N.setBubbleConf(JSON.stringify(bubbleConf()));
+/* le genre sert aussi au SMS d'alerte envoyé par Android (« bien arrivé / arrivée ») */
+function syncGenre() {
+  if (N && N.setGenre) N.setGenre((S.rider && S.rider.genre) || 'h');
 }
 function permsCard() {
   if (!N) return '';
