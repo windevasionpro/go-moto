@@ -1881,6 +1881,10 @@ body.mapmode #toast {
 .ic2.dest {
   background: #ff4d4d;
 }
+.ic2.pt {
+  background: var(--acc);
+  color: var(--onacc);
+}
 .ic2.fr {
   background: #6baf5b;
   color: #0d2a1b;

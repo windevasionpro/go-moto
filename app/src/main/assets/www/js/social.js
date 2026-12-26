@@ -874,7 +874,77 @@ __mark('social.js');
       y = Math.sin(((d - b) * r) / 2);
     return 12742 * Math.asin(Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y));
   }
-  var MS = { st: null, stations: [], route: null, myPos: null, fuelOpen: false };
+  var MS = { st: null, pt: null, stations: [], route: null, myPos: null, fuelOpen: false };
+  var ptMarker = null;
+
+  /* ---------- point choisi en touchant la carte : « Y aller » ---------- */
+  function showPoint(lat, lon) {
+    MS.st = null;
+    MS.results = null;
+    MS.pt = { lat: lat, lon: lon, label: null };
+    if (ptMarker) ptMarker.remove();
+    ptMarker = L.marker([lat, lon], { icon: pinIcon('flag', acc(), 'var(--onacc)') }).addTo(mapObj);
+    loadStations.redraw();
+    drawSheet();
+    var pt = MS.pt;
+    reverseGeo(lat, lon, function (label) {
+      if (MS.pt !== pt) return;
+      pt.label = label;
+      drawSheet();
+    });
+  }
+  function clearPoint() {
+    MS.pt = null;
+    if (ptMarker) ptMarker.remove();
+    ptMarker = null;
+  }
+  /* adresse du point : Géoplateforme (IGN, France), puis Photon (OSM) en secours */
+  function reverseGeo(lat, lon, cb) {
+    var q = 'lat=' + lat.toFixed(6) + '&lon=' + lon.toFixed(6);
+    fetch('https://data.geopf.fr/geocodage/reverse?' + q + '&limit=1')
+      .then(function (r) {
+        return r.json();
+      })
+      .then(function (j) {
+        var p = j.features && j.features[0] && j.features[0].properties;
+        if (!p || !p.label) throw 0;
+        cb(String(p.label));
+      })
+      .catch(function () {
+        fetch('https://photon.komoot.io/reverse?' + q + '&lang=fr')
+          .then(function (r) {
+            return r.json();
+          })
+          .then(function (j) {
+            var p = (j.features && j.features[0] && j.features[0].properties) || {};
+            var l = [p.name || [p.housenumber, p.street].filter(Boolean).join(' '), p.city || p.locality]
+              .filter(Boolean)
+              .join(', ');
+            cb(l || 'Point sur la carte');
+          })
+          .catch(function () {
+            cb('Point sur la carte');
+          });
+      });
+  }
+  ACT.ptclose = function () {
+    clearPoint();
+    drawSheet();
+  };
+  ACT.ptgo = function () {
+    var x = MS.pt;
+    if (!x) return;
+    S.addr.other = { label: x.label || 'Point sur la carte', lat: x.lat, lon: x.lon };
+    window._destFresh = true;
+    clearPoint();
+    MS.route = null;
+    save();
+    render();
+  };
+  ACT.ptnav = function () {
+    var x = MS.pt;
+    if (x) navGo(x.lat, x.lon, x.label || '');
+  };
   window.MapState = MS;
 
   /* stations du gouvernement (prix officiels) */
@@ -1088,6 +1158,7 @@ __mark('social.js');
           zIndexOffset: x.lvl === 'cheap' ? 300 : 0
         })
           .on('click', function () {
+            clearPoint();
             MS.st = x;
             loadStations.redraw();
             drawSheet();
@@ -1107,6 +1178,7 @@ __mark('social.js');
           zIndexOffset: MS.st && MS.st.id === x.id ? 800 : 0
         })
           .on('click', function () {
+            clearPoint();
             MS.st = x;
             loadStations.redraw();
             drawSheet();
@@ -1299,6 +1371,27 @@ __mark('social.js');
         '<div class="grid2"><button class="btn2 go" data-a="stgo">' +
         sv('arrow', 18) +
         ' Départ</button><button class="btn2 wz" data-a="stwaze">' +
+        (navApp() === 'maps' ? 'Maps' : 'Waze') +
+        '</button></div>'
+      );
+    }
+    if (MS.pt) {
+      x = MS.pt;
+      var dp = MS.myPos ? km(MS.myPos.lat, MS.myPos.lon, x.lat, x.lon) : null;
+      return (
+        '<div class="grab"></div><div class="row"><span class="ic2 pt">' +
+        sv('flag', 24, 'currentColor') +
+        '</span><span class="t2" style="flex:1"><b>' +
+        (x.label ? esc(x.label.split(',')[0]) : 'Recherche de l’adresse…') +
+        '</b><span>' +
+        esc(x.label && x.label.indexOf(',') > 0 ? x.label.slice(x.label.indexOf(',') + 1).trim() : '') +
+        (dp != null
+          ? (x.label && x.label.indexOf(',') > 0 ? ' · ' : '') + dp.toFixed(1).replace('.', ',') + ' km'
+          : '') +
+        '</span></span><button class="xbtn" data-a="ptclose" aria-label="Fermer">✕</button></div>' +
+        '<div class="grid2"><button class="btn2 go" data-a="ptgo">' +
+        sv('arrow', 18) +
+        ' Y aller</button><button class="btn2 wz" data-a="ptnav">' +
         (navApp() === 'maps' ? 'Maps' : 'Waze') +
         '</button></div>'
       );
@@ -1797,6 +1890,13 @@ __mark('social.js');
       mapObj.on('dragstart', function () {
         window._mapTouched = true;
       });
+      ptMarker = null;
+      mapObj.on('click', function (e) {
+        if (S.current) return;
+        showPoint(e.latlng.lat, e.latlng.lng);
+      });
+      if (MS.pt)
+        ptMarker = L.marker([MS.pt.lat, MS.pt.lon], { icon: pinIcon('flag', acc(), 'var(--onacc)') }).addTo(mapObj);
       mapObj.on('moveend', function () {
         clearTimeout(stTimer);
         stTimer = setTimeout(loadStations, 500);
