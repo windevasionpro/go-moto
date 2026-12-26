@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Go Ride · Trajet en direct</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
 <style>
 html,body{margin:0;height:100%;background:#111214;color:#F2F2F0;font-family:system-ui,-apple-system,Roboto,sans-serif}
 #map{position:absolute;inset:0;background:#1B1C1F}
@@ -35,10 +35,11 @@ html,body{margin:0;height:100%;background:#111214;color:#F2F2F0;font-family:syst
 <div id="map"></div>
 <div class="top"><span class="logo">🧭</span>Go Ride · en direct</div>
 <div class="panel" id="p"><div class="name">Chargement…</div><div class="sub">Trajet en direct Go Ride</div></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <script>
 var DB = 'https://go-moto-f7455-default-rtdb.europe-west1.firebasedatabase.app';
 var token = new URLSearchParams(location.search).get('t') || '';
+if (!/^[A-Za-z0-9]{10,40}$/.test(token)) token = '';
 var map = window.L ? L.map('map', { zoomControl: false }).setView([43.3, 5.4], 10) : null;
 if (map) { map.attributionControl.setPrefix(false); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OSM' }).addTo(map); }
 var marker = null, flag = null, line = null, trail = null, trailBg = null, pts = [], first = true, touched = false, lastRt = null, lastRtAt = 0, remainKm = null, liveEta = null;
@@ -53,7 +54,7 @@ function hav(a, b, c, d) { var r = Math.PI / 180, x = Math.sin((c - a) * r / 2),
 function show(d) {
   var p = document.getElementById('p');
   if (!d || !token) { p.innerHTML = '<div class="name">Lien expiré ou invalide</div><div class="sub">Ce trajet n’est plus partagé.</div>'; return; }
-  var name = esc(d.name || 'Ton proche'), col = d.color || '#FF7A1A', fem = d.g === 'f', done = d.active === false;
+  var name = esc(d.name || 'Ton proche'), col = /^#[0-9a-fA-F]{6}$/.test(d.color || '') ? d.color : '#FF7A1A', fem = d.g === 'f', done = d.active === false;
   if (d.cancelled) { document.getElementById('p').innerHTML = '<div class="name">' + name + '</div><div class="sub">Trajet annulé' + (d.t ? ' à ' + hm(d.t) : '') + '. Plus de partage en direct.</div>'; return; }
   var ago = d.t ? Math.round((Date.now() - d.t) / 60000) : null, mins = d.start ? Math.round((Date.now() - d.start) / 60000) : null;
   if (map && d.lat != null) {

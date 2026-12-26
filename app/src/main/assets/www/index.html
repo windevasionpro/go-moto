@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Go Ride</title>
+    <link rel="stylesheet" href="app.css" />
+    <script>
+      /* secours : si l'appli reste bloquée au démarrage, on affiche les erreurs et un bouton pour réparer */
+      window.__mark = function (s) {
+        window.__step = s;
+        try {
+          if (window.Native && Native.mark) Native.mark(s);
+        } catch (e) {}
+      };
+      __mark('html');
+      window.__errs = [];
+      window.addEventListener('error', function (e) {
+        window.__errs.push(
+          (e.message || 'Erreur') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')
+        );
+      });
+      setTimeout(function () {
+        var sp = document.getElementById('splash'),
+          app = document.getElementById('app');
+        if (app && app.innerHTML.length > 50) {
+          if (sp) sp.remove();
+          return;
+        }
+        if (!sp) {
+          sp = document.createElement('div');
+          sp.id = 'splash';
+          document.body.appendChild(sp);
+        }
+        sp.innerHTML =
+          '<div style="padding:24px;max-width:420px;text-align:center;color:#F2F2F0;font-family:system-ui"><div style="font-size:44px">🛠️</div><h2>Go Ride n\u2019a pas pu démarrer</h2>' +
+          '<div style="font-size:12px;opacity:.7;margin:10px 0;word-break:break-word">' +
+          (window.__errs.slice(0, 3).join('\n') || 'Démarrage trop long')
+            .replace(/[&<>"']/g, function (c) {
+              return '&#' + c.charCodeAt(0) + ';';
+            })
+            .replace(/\n/g, '<br>') +
+          '</div>' +
+          '<button id="rx1" style="width:100%;height:52px;border:none;border-radius:14px;background:#FF7A1A;font:800 16px system-ui;margin-top:8px">Annuler le trajet en cours et relancer</button>' +
+          '<button id="rx2" style="width:100%;height:48px;border:1px solid #444;border-radius:14px;background:none;color:#F2F2F0;font:700 15px system-ui;margin-top:10px">Réessayer</button></div>';
+        document.getElementById('rx1').onclick = function () {
+          try {
+            var raw = window.Native && Native.load ? Native.load() : localStorage.getItem('gomoto-v2');
+            var o = JSON.parse(raw || '{}');
+            o.current = null;
+            var j = JSON.stringify(o);
+            if (window.Native && Native.save) Native.save(j);
+            else localStorage.setItem('gomoto-v2', j);
+          } catch (e) {}
+          try {
+            if (window.Native && Native.stopTrack) Native.stopTrack();
+          } catch (e) {}
+          location.reload();
+        };
+        document.getElementById('rx2').onclick = function () {
+          location.reload();
+        };
+      }, 6000);
+    </script>
+  </head>
+  <body>
+    <div id="splash"></div>
+    <main id="app"></main>
+    <nav id="nav"></nav>
+    <div id="toast"></div>
+    <script>
+      __mark('scripts');
+    </script>
+    <!-- ordre important : les données, puis le cœur, puis les écrans ; social.js (en ligne) en dernier -->
+    <script src="js/bikes.js"></script>
+    <script src="js/cars.js"></script>
+    <script src="js/moto3d.js"></script>
+    <script src="js/motogl.js"></script>
+    <script src="js/core.js"></script>
+    <script src="js/native.js"></script>
+    <script src="js/vehicules-catalogue.js"></script>
+    <script src="js/mises-a-jour.js"></script>
+    <script src="js/icones.js"></script>
+    <script src="js/connexion.js"></script>
+    <script src="js/profil-etapes.js"></script>
+    <script src="js/vehicules.js"></script>
+    <script src="js/intro.js"></script>
+    <script src="js/garage.js"></script>
+    <script src="js/meteo-musique.js"></script>
+    <script src="js/vues.js"></script>
+    <script src="js/vocal.js"></script>
+    <script src="js/autorisations.js"></script>
+    <script src="js/trajet.js"></script>
+    <script src="js/actions.js"></script>
+    <script src="js/modele3d-demarrage.js"></script>
+    <script src="js/social.js"></script>
+    <script>
+      __mark('tous les scripts chargés');
+    </script>
+  </body>
+</html>

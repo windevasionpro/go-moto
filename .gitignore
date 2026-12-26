@@ -1,0 +1,9 @@
+# Fichiers générés par Gradle / Android Studio
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+# Secrets : la clé de signature n'est jamais dans le dépôt
+*.keystore
+*.jks

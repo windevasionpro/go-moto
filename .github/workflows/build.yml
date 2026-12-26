@@ -1,8 +1,9 @@
-name: Fabriquer l'APK Go Moto
+name: Fabriquer l'APK Go Ride
 
 on:
   push:
     branches: [ main ]
+    paths-ignore: [ 'docs/**', '**.md' ]
   workflow_dispatch:
 
 permissions:
@@ -13,9 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Extraire le code de Go Moto
-        run: tar xzf gomoto-src.tgz
 
       - uses: actions/setup-java@v4
         with:
@@ -36,16 +34,16 @@ jobs:
       - name: Compiler l'APK
         env:
           GOMOTO_KS_PASS: ${{ secrets.GOMOTO_KS_PASS }}
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleRelease --no-daemon
 
       - name: Renommer
-        run: cp app/build/outputs/apk/debug/app-debug.apk GITHUB-GoMoto.apk
+        run: cp app/build/outputs/apk/release/app-release.apk GITHUB-GoMoto.apk
 
       - name: Publier en telechargement
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Go Moto (version ${{ github.run_number }})
+          name: Go Ride (version ${{ github.run_number }})
           body: Ouvre cette page sur ton telephone et touche GITHUB-GoMoto.apk pour l'installer.
           files: GITHUB-GoMoto.apk
           make_latest: true

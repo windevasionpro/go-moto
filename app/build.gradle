@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'fr.gomoto.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'fr.gomoto.app'
+        minSdk 26
+        targetSdk 34
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
+        versionName '3.2.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+
+    signingConfigs {
+        gomoto {
+            storeFile file('gomoto.keystore')
+            storePassword System.getenv('GOMOTO_KS_PASS') ?: ''
+            keyAlias 'gomoto'
+            keyPassword System.getenv('GOMOTO_KS_PASS') ?: ''
+        }
+    }
+
+    buildTypes {
+        /* version distribuée : non déboguable, signée avec la clé Go Ride (même clé qu'avant, donc mise à jour possible) */
+        release {
+            signingConfig signingConfigs.gomoto
+            minifyEnabled false
+        }
+        debug {
+            signingConfig signingConfigs.gomoto
+        }
+    }
+
+    /* les avertissements Android Lint ne doivent pas bloquer la fabrication de l'APK */
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'com.google.android.gms:play-services-location:21.3.0'
+}
