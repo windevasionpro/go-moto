@@ -9,6 +9,7 @@ app/                      Projet Android (Gradle)
   src/main/java/…         Coquille native en Java
   src/main/assets/www/    Interface (HTML + CSS + JavaScript, sans framework)
 docs/                     Page GitHub Pages (accueil + ancienne page de suivi)
+firebase/                 Règles de sécurité de la base (à recopier dans la console Firebase)
 .github/workflows/        Fabrication et publication de l'APK
 ```
 
