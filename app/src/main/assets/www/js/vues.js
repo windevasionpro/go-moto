@@ -798,7 +798,7 @@ function confidV() {
     li('Adresses : Géoplateforme IGN, Photon (komoot), Nominatim (OpenStreetMap)') +
     li('Carte : OpenStreetMap · stations : prix-carburants (data.gouv), Overpass') +
     li('Météo : Open-Meteo · mises à jour : GitHub') +
-    li('SMS : envoyés par ton téléphone, à tes contacts uniquement') +
+    li('SMS (départ, arrivée, batterie faible à 10 %) : envoyés par ton téléphone, à tes contacts uniquement') +
     '</ul></div>' +
     '<div class="card"><h2>✋ Tes droits</h2><div class="muted">Tu peux corriger tes infos à tout moment dans ton profil, et tout effacer définitivement : ton compte et toutes tes données en ligne et sur ce téléphone.</div>' +
     '<button class="btn ghost bad" style="width:100%;justify-content:center;margin-top:10px" data-a="wipe">Supprimer mon compte et mes données</button></div>' +

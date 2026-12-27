@@ -5,13 +5,16 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -33,6 +36,34 @@ public class LiveService extends Service implements LocationListener {
     private long lastSent = 0, tokenAt = 0, lastNotif = 0, lastGpsAt = 0;
     private Location lastRec = null;
     static final String TRACK = "track.csv";
+    static final int BATT_LOW = 10;
+    private BroadcastReceiver battRx = null;
+
+    /** Batterie à 10 % pendant un trajet : un seul SMS aux proches, avec la dernière position connue. */
+    private void watchBattery() {
+        if (battRx != null) return;
+        battRx = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) {
+                int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                int st = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                boolean charging = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL;
+                if (level < 0 || scale <= 0 || charging) return;
+                int pct = Math.round(level * 100f / scale);
+                android.content.SharedPreferences sp = getSharedPreferences(Bridge.PREFS, MODE_PRIVATE);
+                String phones = sp.getString("batt_phones", "");
+                if (pct > BATT_LOW || phones.isEmpty() || !sp.getBoolean("trk_on", false) || sp.getBoolean("batt_sent", false)) return;
+                sp.edit().putBoolean("batt_sent", true).apply();
+                String name = sp.getString("batt_name", "");
+                String txt = (name.isEmpty() ? "" : name + " : ") + "🔋 batterie de mon téléphone à " + pct
+                        + " % pendant mon trajet. Si je ne réponds plus, c'est sûrement ça.";
+                if (lastRec != null)
+                    txt += "\nDernière position : https://maps.google.com/?q=" + String.format(java.util.Locale.US, "%.5f,%.5f", lastRec.getLatitude(), lastRec.getLongitude());
+                Bridge.sendSmsStatic(LiveService.this, phones, txt);
+            }
+        };
+        registerReceiver(battRx, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+    }
 
     @Override
     public IBinder onBind(Intent i) {
@@ -74,6 +105,7 @@ public class LiveService extends Service implements LocationListener {
                 } catch (SecurityException ignored) { }
             }
         }
+        watchBattery();
         return START_REDELIVER_INTENT;
     }
 
@@ -223,6 +255,10 @@ public class LiveService extends Service implements LocationListener {
 
     @Override
     public void onDestroy() {
+        if (battRx != null) {
+            try { unregisterReceiver(battRx); } catch (Exception ignored) { }
+            battRx = null;
+        }
         if (lm != null) {
             try { lm.removeUpdates(this); } catch (Exception ignored) { }
         }

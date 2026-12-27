@@ -731,6 +731,13 @@ public class Bridge {
         TripAlarmReceiver.schedule(act, (long) triggerAt, TripAlarmReceiver.ACTION_ASK);
     }
 
+    /** Proches à prévenir si la batterie tombe à 10 % pendant le trajet (vide = pas d'alerte). */
+    @JavascriptInterface
+    public void setBatteryAlert(String phones, String name) {
+        prefs.edit().putString("batt_phones", phones == null ? "" : phones).putString("batt_name", name == null ? "" : name)
+                .putBoolean("batt_sent", false).apply();
+    }
+
     @JavascriptInterface
     public void cancelTripAlarm() {
         TripAlarmReceiver.cancelAll(act);

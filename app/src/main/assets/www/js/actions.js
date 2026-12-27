@@ -171,6 +171,7 @@ function startTrip(dest, checked, smsOverride) {
         }
         window._smsOpened = false;
         if (smsOn) sendSms(phones(S.contacts), txt);
+        if (N && N.setBatteryAlert) N.setBatteryAlert(smsOn ? phones(S.contacts) : '', S.rider.prenom || '');
         if (smsOn && N && N.startTripAlarm && eta)
           N.startTripAlarm(eta + S.alertMin * 60000, phones(S.contacts), S.rider.prenom || '');
         render();
@@ -188,6 +189,7 @@ function startTrip(dest, checked, smsOverride) {
 function endTrip(silent) {
   var c = S.current;
   if (N && N.cancelTripAlarm) N.cancelTripAlarm();
+  if (N && N.setBatteryAlert) N.setBatteryAlert('', '');
   if (window.Social) Social.stopLive();
   if (!c) return;
   var tr = null;
@@ -498,6 +500,7 @@ var ACT = {
   canceltrip: function () {
     if (!S.current || !confirm('Annuler le trajet ? Aucun SMS ne sera envoyé.')) return;
     if (N && N.cancelTripAlarm) N.cancelTripAlarm();
+    if (N && N.setBatteryAlert) N.setBatteryAlert('', '');
     if (N && N.stopTrack) {
       try {
         N.stopTrack();

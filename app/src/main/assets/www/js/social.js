@@ -1261,6 +1261,10 @@ __mark('social.js');
 
   /* itinéraire réel (OSRM) */
   var routeLayer = null;
+  /* la carte est-elle encore affichée ? (un nouvel affichage remplace l'élément pendant les requêtes réseau) */
+  function mapAlive() {
+    return !!(mapObj && document.body.contains(mapObj.getContainer()));
+  }
   function drawRoute(from, to, via) {
     if (!mapObj) return;
     var pts = [from].concat(via || [], [to]);
@@ -1278,7 +1282,7 @@ __mark('social.js');
       })
       .then(function (j) {
         var rt = j.routes && j.routes[0];
-        if (!rt || !mapObj) return;
+        if (!rt || !mapAlive()) return;
         MS.route = { min: Math.max(1, Math.round(rt.duration / 60)), km: rt.distance / 1000 };
         var ll = rt.geometry.coordinates.map(function (c) {
           return [c[1], c[0]];
@@ -2079,7 +2083,9 @@ __mark('social.js');
     var el = document.getElementById('map');
     if (!el) return;
     ensureLeaflet(function () {
-      if (!document.getElementById('map')) return;
+      var el2 = document.getElementById('map');
+      /* deux affichages rapprochés peuvent demander la carte deux fois : on ne l'initialise qu'une fois */
+      if (!el2 || el2._leaflet_id) return;
       var h = S.addr.home.lat != null ? [S.addr.home.lat, S.addr.home.lon] : [43.4, 5.2];
       mapObj = L.map('map', { zoomControl: false }).setView(h, 13);
       mapObj.attributionControl.setPrefix(false);
@@ -2155,15 +2161,15 @@ __mark('social.js');
         });
       }
       geo().then(function (p) {
-        if (!mapObj) return;
+        if (!mapAlive()) return;
         if (p) {
           MS.myPos = p;
           markers.me = L.marker([p.lat, p.lon], { icon: meIcon(!!S.current), zIndexOffset: 1000 }).addTo(mapObj);
         }
         if (dest && dest.lat != null && (c || window._destFresh)) {
           if (p) drawRoute(p, dest, tripStops());
-          else mapObj.setView([dest.lat, dest.lon], 15);
-        } else if (p) mapObj.setView([p.lat, p.lon], 14);
+          else mapObj.setView([dest.lat, dest.lon], 15, { animate: false });
+        } else if (p) mapObj.setView([p.lat, p.lon], 14, { animate: false });
         loadStations();
       });
       startMeWatch();
