@@ -609,7 +609,8 @@ function profilV() {
     }).join('') +
     '</div></div>' +
     '<button class="btn ghost" data-a="restart">🔄 Repartir de zéro (je garde mon compte)</button>' +
-    '<button class="btn ghost" data-a="logout">Se déconnecter</button><button class="btn ghost bad" data-a="wipe">Supprimer mon compte et mes données</button>'
+    '<button class="btn ghost" data-a="logout">Se déconnecter</button><button class="btn ghost bad" data-a="wipe">Supprimer mon compte et mes données</button>' +
+    '<button class="btn ghost" data-go="confid">🔐 Confidentialité</button>'
   );
 }
 function hasMoto() {
@@ -771,6 +772,57 @@ function savedList() {
   });
   return out;
 }
+/* ---------- confidentialité ---------- */
+function confidV() {
+  var li = function (t) {
+    return '<li>' + t + '</li>';
+  };
+  return (
+    '<div class="row"><h1>Confidentialité</h1><button class="btn sm" data-go="plus">Fermer</button></div>' +
+    '<div class="card"><h2>📱 Sur ton téléphone</h2><ul class="plain">' +
+    li('Ton profil, tes véhicules, l’entretien, tes adresses et ton journal de route.') +
+    li(
+      'Tes <b>infos santé</b> (groupe sanguin, allergies, traitement, contact d’urgence) restent <b>uniquement ici</b>, sauf si tu actives leur sauvegarde dans l’étape Santé.'
+    ) +
+    '</ul></div>' +
+    '<div class="card"><h2>☁️ Dans le cloud (si tu as un compte)</h2><ul class="plain">' +
+    li('Hébergement : Google Firebase, base de données en <b>Belgique</b> (Union européenne).') +
+    li('Une copie de tes données pour les retrouver sur un autre téléphone. Toi seul peux la lire.') +
+    li('Ton prénom et tes véhicules : visibles <b>seulement par tes amis</b>.') +
+    li(
+      'Ta position en direct pendant un trajet : visible par tes amis, et par les personnes qui ont le lien de suivi envoyé par SMS. À la fin du trajet, <b>le tracé est effacé</b> du lien.'
+    ) +
+    '</ul></div>' +
+    '<div class="card"><h2>🌍 Services utilisés</h2><div class="muted">Ils reçoivent seulement ce qu’il faut pour répondre (une position ou une adresse), sans ton nom :</div><ul class="plain">' +
+    li('Itinéraires : OSRM') +
+    li('Adresses : Géoplateforme IGN, Photon (komoot), Nominatim (OpenStreetMap)') +
+    li('Carte : OpenStreetMap · stations : prix-carburants (data.gouv), Overpass') +
+    li('Météo : Open-Meteo · mises à jour : GitHub') +
+    li('SMS : envoyés par ton téléphone, à tes contacts uniquement') +
+    '</ul></div>' +
+    '<div class="card"><h2>✋ Tes droits</h2><div class="muted">Tu peux corriger tes infos à tout moment dans ton profil, et tout effacer définitivement : ton compte et toutes tes données en ligne et sur ce téléphone.</div>' +
+    '<button class="btn ghost bad" style="width:100%;justify-content:center;margin-top:10px" data-a="wipe">Supprimer mon compte et mes données</button></div>' +
+    '<div class="muted" style="text-align:center">Go Ride est une appli personnelle, sans publicité ni revente de données.</div>'
+  );
+}
+function delaccV() {
+  var online = window.Social && S.mode === 'user' && S.account;
+  return (
+    '<div class="row"><h1>Supprimer mon compte</h1><button class="btn sm" data-go="plus">Annuler</button></div>' +
+    '<div class="card"><h2>⚠️ C’est définitif</h2><div class="muted">Seront effacés :</div><ul class="plain">' +
+    '<li>tes données sur ce téléphone (profil, véhicules, trajets, santé…)</li>' +
+    (online
+      ? '<li>ta copie dans le cloud, tes liens d’amitié, tes liens de suivi</li><li>ton compte ' +
+        esc(S.account.email || '') +
+        '</li>'
+      : '') +
+    '</ul>' +
+    (online
+      ? '<label>Ton mot de passe, pour confirmer</label><input id="delpw" type="password" autocomplete="current-password">'
+      : '') +
+    '<button class="btn" style="width:100%;justify-content:center;margin-top:12px;background:#d93636;color:#fff" data-a="wipego">Tout supprimer définitivement</button></div>'
+  );
+}
 function destV() {
   if (!S.addr.other) S.addr.other = { label: '', lat: null, lon: null };
   var a = S.addr.other,
@@ -827,6 +879,8 @@ var VIEWS = {
   equip: equipV,
   reglages: reglagesV,
   dest: destV,
+  confid: confidV,
+  delacc: delaccV,
   home: homeV,
   secu: secuV,
   deux: deuxV,

@@ -403,13 +403,47 @@ var ACT = {
     window.scrollTo(0, 0);
   },
   wipe: function () {
-    if (confirm('Supprimer ton compte et toutes tes données de ce téléphone ?')) {
+    go('delacc');
+  },
+  wipego: function () {
+    var localWipe = function () {
+      if (N && N.cancelTripAlarm) N.cancelTripAlarm();
+      if (N && N.stopTrack) {
+        try {
+          N.stopTrack();
+        } catch (e) {}
+      }
+      try {
+        indexedDB.deleteDatabase('gomoto');
+      } catch (e) {}
       S = clone(DEF);
       save();
       setAccent();
       authMode = 'choice';
       go('auth');
-    }
+      toast('Compte et données supprimés');
+    };
+    if (!(window.Social && S.mode === 'user' && S.account)) return localWipe();
+    var pw = (document.getElementById('delpw') || {}).value || '';
+    if (!pw) return toast('Entre ton mot de passe pour confirmer');
+    toast('Suppression en cours…', 0);
+    Social.deleteAccount(pw)
+      .then(localWipe)
+      .catch(function (e) {
+        var c = (e && e.code) || '';
+        toast(
+          /wrong-password|invalid-credential|invalid-login/.test(c)
+            ? 'Mot de passe incorrect'
+            : c === 'auth/too-many-requests'
+              ? 'Trop d’essais, réessaie plus tard'
+              : 'Suppression impossible : vérifie ta connexion'
+        );
+      });
+  },
+  healthsync: function () {
+    S.syncHealth = !S.syncHealth;
+    save();
+    render();
   },
   urgclear: function () {
     if (!confirm('Retirer le contact d\u2019urgence ?')) return;

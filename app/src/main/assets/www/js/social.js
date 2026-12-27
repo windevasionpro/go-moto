@@ -359,11 +359,17 @@ __mark('social.js');
   var synced = false,
     syncTimer = null,
     origSave = save;
-  function pushData() {
-    if (!me || !synced || S.mode !== 'user') return;
+  /* copie envoyée dans le cloud : sans le compte local, et sans les infos santé sauf accord explicite */
+  function cloudCopy() {
     var copy = JSON.parse(JSON.stringify(S));
     delete copy.account;
     delete copy.mode;
+    if (!S.syncHealth) delete copy.medical;
+    return copy;
+  }
+  function pushData() {
+    if (!me || !synced || S.mode !== 'user') return;
+    var copy = cloudCopy();
     db.ref('data/' + me.uid)
       .set({ json: JSON.stringify(copy), t: Date.now() })
       .catch(function () {});
@@ -384,9 +390,12 @@ __mark('social.js');
         var v = snap.val();
         if (v && v.json) {
           var acc = S.account,
-            mode = S.mode;
+            mode = S.mode,
+            med = S.medical;
           try {
-            S = merge(clone(DEF), JSON.parse(v.json));
+            var cloud = JSON.parse(v.json);
+            S = merge(clone(DEF), cloud);
+            if (!cloud.medical) S.medical = med; /* santé gardée sur le téléphone */
           } catch (e) {}
           S.account = acc;
           S.mode = mode;
@@ -447,6 +456,7 @@ __mark('social.js');
       base.p[now] = pos.lat.toFixed(5) + ',' + pos.lon.toFixed(5);
     }
     S.liveToken = token;
+    S.myTrackers = (S.myTrackers || []).concat([token]).slice(-50);
     save();
     return Promise.all([
       db.ref('trackers/' + token).set(base),
@@ -495,9 +505,21 @@ __mark('social.js');
     if (!me || !online()) return;
     var now = Date.now();
     if (S.liveToken) {
-      db.ref('trackers/' + S.liveToken).update(
-        cancel ? { active: false, cancelled: true, t: now } : { active: false, t: now }
-      );
+      /* fin de partage : le lien ne garde que « trajet terminé », sans aucune position ni tracé */
+      var tok = S.liveToken,
+        ended = {
+          uid: me.uid,
+          name: S.rider.prenom || 'Ton proche',
+          g: (S.rider && S.rider.genre) || 'h',
+          active: false,
+          cancelled: !!cancel,
+          t: now
+        };
+      db.ref('trackers/' + tok).set(ended);
+      /* le service Android peut encore envoyer un dernier point : on repasse quelques secondes après */
+      setTimeout(function () {
+        if (me) db.ref('trackers/' + tok).set(ended);
+      }, 8000);
       S.liveToken = null;
       save();
     }
@@ -526,9 +548,7 @@ __mark('social.js');
   }
   function resetCloud() {
     if (!me || !online()) return;
-    var copy = JSON.parse(JSON.stringify(S));
-    delete copy.account;
-    delete copy.mode;
+    var copy = cloudCopy();
     db.ref('data/' + me.uid)
       .set({ json: JSON.stringify(copy), t: Date.now() })
       .catch(function () {});
@@ -539,7 +559,52 @@ __mark('social.js');
       .set({ riding: false, t: Date.now() })
       .catch(function () {});
   }
+  /* Suppression définitive : toutes les données en ligne, puis le compte lui-même.
+     Firebase exige une connexion récente pour supprimer un compte : sinon on redemande le mot de passe. */
+  function deleteAccount(password) {
+    if (!me || !online()) return Promise.reject(new Error('offline'));
+    var uid = me.uid,
+      user = auth.currentUser;
+    var reauth =
+      password && S.account && S.account.email
+        ? user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(S.account.email, password))
+        : Promise.resolve();
+    var rm = function (path) {
+      return db
+        .ref(path)
+        .remove()
+        .catch(function () {});
+    };
+    return reauth
+      .then(function () {
+        return Promise.all([db.ref('friends/' + uid).once('value'), db.ref('requests/' + uid).once('value')]);
+      })
+      .then(function (r) {
+        var fr = r[0].val() || {},
+          rq = r[1].val() || {},
+          jobs = [];
+        Object.keys(fr).forEach(function (fid) {
+          jobs.push(rm('friends/' + fid + '/' + uid), rm('friends/' + uid + '/' + fid));
+        });
+        Object.keys(rq).forEach(function (fid) {
+          jobs.push(rm('requests/' + uid + '/' + fid));
+        });
+        (S.myTrackers || []).concat(S.liveToken ? [S.liveToken] : []).forEach(function (t) {
+          jobs.push(rm('trackers/' + t));
+        });
+        if (myCode) jobs.push(rm('codes/' + myCode));
+        jobs.push(rm('live/' + uid), rm('data/' + uid), rm('users/' + uid));
+        return Promise.all(jobs);
+      })
+      .then(function () {
+        return user.delete();
+      })
+      .then(function () {
+        me = null;
+      });
+  }
   window.Social = {
+    deleteAccount: deleteAccount,
     resetCloud: resetCloud,
     startLive: startLive,
     stopLive: stopLive,
@@ -2215,6 +2280,7 @@ __mark('social.js');
       row('secu', 'shield', 'Sécurité', 'Alerte, 112, fiche médicale') +
       row('deux', 'home', 'Balades et parking', 'Balades favorites, ma place') +
       row('reglages', 'gear', 'Paramètres', 'Apparence, alertes, mises à jour…') +
+      row('confid', 'lock', 'Confidentialité', 'Tes données, où elles vont, tout supprimer') +
       '</div><div class="mver">GO RIDE · ' +
       esc(N && N.getVersionName ? 'V' + N.getVersionName() : 'WEB') +
       '</div>'

@@ -436,7 +436,13 @@ function stepBody() {
         ]) +
         noneField('Allergies', 'medical.allergies', 'Aucune') +
         noneField('Traitement', 'medical.traitement', 'Aucun') +
-        '</div>'
+        '<button class="smsrow" data-a="healthsync"><span>☁️ Sauvegarder aussi ces infos dans le cloud</span><span class="tgl' +
+        (S.syncHealth ? ' on' : '') +
+        '"><i></i></span></button><div class="muted">' +
+        (S.syncHealth
+          ? 'Activé : retrouvées si tu changes de téléphone. Visibles par toi seul.'
+          : 'Désactivé : ces infos restent uniquement sur ce téléphone.') +
+        '</div></div>'
       );
     case 'Proches':
       return '<div class="card"><h2>Qui reçoit tes SMS de départ ?</h2>' + contactsEditor() + '</div>';

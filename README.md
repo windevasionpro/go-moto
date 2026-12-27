@@ -45,6 +45,7 @@ Scripts classiques (pas de bundler), chargés dans l'ordre par `index.html`. Ils
 - **WebView** : pas d'accès aux fichiers. Seuls certains types de liens peuvent ouvrir une autre appli (`SAFE_SCHEMES`).
 - **Mise à jour** : seuls les APK publiés sur ce dépôt GitHub sont acceptés, et uniquement pour le paquet `fr.gomoto.app`.
 - **Firebase** : chaque utilisateur ne lit et n'écrit que ses propres données. Son profil (prénom, véhicules) et sa position en direct ne sont lisibles que par ses amis. Un lien de suivi ne donne accès qu'à son trajet.
+- **Données personnelles** : infos santé gardées sur le téléphone sauf option, suppression réelle du compte (Firebase + appareil), tracé effacé des liens de suivi en fin de trajet, page Confidentialité dans le Menu.
 - **Version publiée** : compilée en *release*, donc non déboguable, et sans sauvegarde système (`allowBackup=false`).
 - La clé de signature et son mot de passe sont des secrets GitHub (`GOMOTO_KEYSTORE`, `GOMOTO_KS_PASS`). Ils ne sont jamais dans le dépôt.
 

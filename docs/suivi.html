@@ -55,6 +55,7 @@ function show(d) {
   var p = document.getElementById('p');
   if (!d || !token) { p.innerHTML = '<div class="name">Lien expiré ou invalide</div><div class="sub">Ce trajet n’est plus partagé.</div>'; return; }
   var name = esc(d.name || 'Ton proche'), col = /^#[0-9a-fA-F]{6}$/.test(d.color || '') ? d.color : '#FF7A1A', fem = d.g === 'f', done = d.active === false;
+  if (done && d.lat == null && !d.cancelled) { p.innerHTML = '<div class="name">' + name + '</div><div class="sub">Trajet terminé' + (d.t ? ' à ' + hm(d.t) : '') + '. Le tracé n’est plus partagé.</div>'; return; }
   if (d.cancelled) { document.getElementById('p').innerHTML = '<div class="name">' + name + '</div><div class="sub">Trajet annulé' + (d.t ? ' à ' + hm(d.t) : '') + '. Plus de partage en direct.</div>'; return; }
   var ago = d.t ? Math.round((Date.now() - d.t) / 60000) : null, mins = d.start ? Math.round((Date.now() - d.start) / 60000) : null;
   if (map && d.lat != null) {

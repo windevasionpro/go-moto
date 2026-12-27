@@ -4946,3 +4946,16 @@ html[data-theme='sable'] .vbh {
   font: 700 14px system-ui;
   cursor: pointer;
 }
+
+/* listes simples (page Confidentialité) */
+ul.plain {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1.4;
+}
+.card .smsrow {
+  margin-top: 12px;
+}
