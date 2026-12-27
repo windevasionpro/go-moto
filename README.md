@@ -58,6 +58,18 @@ Chaque envoi sur `main` déclenche `.github/workflows/build.yml`, qui compile en
 ## Vérifier le code
 
 ```
-npx prettier --check "app/src/main/assets/www/**/*.{js,css,html}"
-npx eslint app/src/main/assets/www/js
+npm install
+npx playwright install chromium
+npm run verifier      # ESLint + Prettier + tests
 ```
+
+Les tests (`tests/*.test.js`) ouvrent l'appli dans Chromium, sans réseau, avec un faux Firebase :
+
+| Test | Ce qu'il vérifie |
+|---|---|
+| `ecrans` | chaque écran et chaque étape du profil s'affichent sans erreur |
+| `securite` | un ami malveillant ne peut pas injecter de code (noms, vitesse, liens…) |
+| `trajets` | toucher la carte, étapes, balade libre, départ sans véhicule |
+| `donnees` | santé gardée sur le téléphone, lien de suivi vidé, suppression complète du compte, alerte batterie |
+
+GitHub lance ces vérifications avant chaque fabrication : si l'une échoue, l'APK n'est pas publié.

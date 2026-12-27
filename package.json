@@ -1,0 +1,15 @@
+{
+  "name": "go-ride",
+  "private": true,
+  "description": "Outils de vérification de Go Ride (l'appli elle-même n'utilise pas npm)",
+  "scripts": {
+    "lint": "eslint app/src/main/assets/www/js && prettier --check \"app/src/main/assets/www/**/*.{js,css,html}\"",
+    "test": "node tests/run.js",
+    "verifier": "npm run lint && npm test"
+  },
+  "devDependencies": {
+    "eslint": "10.1.0",
+    "playwright": "1.63.0",
+    "prettier": "3.8.1"
+  }
+}

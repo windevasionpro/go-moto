@@ -7,3 +7,4 @@ local.properties
 # Secrets : la clé de signature n'est jamais dans le dépôt
 *.keystore
 *.jks
+node_modules/
